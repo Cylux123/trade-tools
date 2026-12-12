@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site tools</title>
+<meta name="claude:search" content="Phone tools for builders and carpenters: a spirit level that uses the phone's motion sensor, a photo measure that works out wall sizes from a photo with an A4 sheet in it, and an AR tape measure that uses the camera. Like a digital spirit level and a measuring app in one page.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ef,#161411);--ink:light-dark(#1c1915,#f3ece0);--soft:light-dark(#6b6257,#b3a897);--ply:light-dark(#e8cf9f,#3a2f1f);--wood:light-dark(#d9b77c,#8a6a3c);--line:light-dark(#7a5a2c,#d9b77c);--card:light-dark(#ffffff,#211d18);--rule:light-dark(#e6dccb,#3a332a);--red:light-dark(#c63b22,#ff7a5c);--ok:light-dark(#2f7d32,#7fd483)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,4vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px}
+h2{font-size:24px;line-height:1.15;margin:0 0 10px}
+p{margin:0 0 12px}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{font-size:14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ply);padding-bottom:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:18px}
+.tabs button{flex:none;min-height:48px;padding:10px 18px;border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--ink);font-weight:500;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);font-weight:700}
+</style>
+<header class="band top">
+<div class="wrap">
+<h1>Site tools</h1>
+<p>A spirit level, a photo measure and an AR tape measure on your phone.</p>
+<div class="tabs" role="tablist">
+<button role="tab" id="t-photo" aria-selected="true" data-p="photo">Photo measure</button>
+<button role="tab" id="t-level" aria-selected="false" data-p="level">Spirit level</button>
+<button role="tab" id="t-ar" aria-selected="false" data-p="ar">AR tape measure</button>
+</div>
+</div>
+</header>
+
+<style>
+.panel[hidden]{display:none}
+.stage{position:relative;background:var(--card);border:1px solid var(--rule);border-radius:12px;overflow:hidden;touch-action:manipulation}
+#pc{display:block;width:100%;height:auto;cursor:crosshair}
+.step{font-weight:700;font-size:18px;margin:12px 0 6px}
+.list{display:grid;gap:6px;margin:10px 0;padding:0;list-style:none}
+.list li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;background:var(--card);border:1px solid var(--rule);border-radius:8px}
+.list b{font-size:20px}
+label{font-size:14px;color:var(--soft)}
+select,input[type=number]{min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);margin-left:6px}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+</style>
+<main class="band">
+<div class="wrap">
+
+<section class="panel" id="p-photo" aria-labelledby="t-photo">
+<p>Stick an A4 sheet (or hold a bank card) flat on the wall and take a photo. Tap the sheet's four corners, then tap any two points on the same wall to measure between them.</p>
+<div class="row">
+<span class="btn main file">Take or choose photo<input id="pfile" type="file" accept="image/*" capture="environment"></span>
+<label>Reference<select id="pref"><option value="a4">A4 sheet, portrait (210 × 297 mm)</option><option value="a4l">A4 sheet, landscape (297 × 210 mm)</option><option value="card">Bank card, landscape (85.6 × 54 mm)</option></select></label>
+</div>
+<p class="step" id="pstep"></p>
+<div class="stage"><canvas id="pc" width="1000" height="760" aria-label="Photo of the wall with reference sheet and measurements"></canvas></div>
+<ul class="list" id="plist"></ul>
+<div class="row"><button class="btn" id="pundo" type="button">Undo last tap</button><button class="btn" id="pclear" type="button">Clear measurements</button><button class="btn" id="pdemo" type="button">Show example</button></div>
+<p class="msg">Opens with a drawn example wall. Only measure points on the same flat surface as the reference sheet; the bigger the sheet looks in the photo, the more accurate the result.</p>
+</section>
+
+<style>
+.vial{position:relative;margin:10px auto 16px;border:2px solid var(--line);background:light-dark(#eef7d6,#26301b)}
+.vial.flat{width:min(78vw,320px);aspect-ratio:1;border-radius:50%}
+.vial.edge{width:min(100%,520px);height:72px;border-radius:36px}
+.vial::before,.vial::after{content:"";position:absolute;background:var(--line);opacity:.6}
+.vial.flat::before{left:50%;top:10%;bottom:10%;width:1px}
+.vial.flat::after{top:50%;left:10%;right:10%;height:1px}
+.vial.edge::before{left:calc(50% - 28px);top:8px;bottom:8px;width:2px}
+.vial.edge::after{left:calc(50% + 26px);top:8px;bottom:8px;width:2px}
+.bub{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,light-dark(#cfe98a,#9cc45a));border:1px solid var(--line);transition:transform .08s linear}
+.read{text-align:center}
+.read b{display:block;font-size:clamp(44px,9vw,72px);line-height:1}
+.read.ok b{color:var(--ok)}
+</style>
+<section class="panel" id="p-level" aria-labelledby="t-level" hidden>
+<div class="row"><button class="btn main" id="lstart" type="button">Start level</button>
+<label>Mode<select id="lmode"><option value="flat">Phone lying flat</option><option value="edge">Phone on its long edge</option></select></label>
+<button class="btn" id="lzero" type="button">Set zero here</button><button class="btn" id="lclear" type="button">Clear zero</button></div>
+<div class="vial flat" id="vial"><div class="bub" id="bub"></div></div>
+<div class="read" id="lread"><b id="lang">0.0°</b><span id="lmm" class="msg">Tap Start level, then put the phone on the surface.</span></div>
+<p class="msg" id="lnote">Uses the phone's motion sensor. Phone cases and bent edges throw it off: use Set zero on a surface you know is level. Treat it as a quick check, not a replacement for a good spirit level.</p>
+</section>
+
+<style>
+#arOverlay{display:none;position:fixed;inset:0;font:16px Archivo,system-ui,sans-serif;color:#fff}
+#arOverlay.on{display:block}
+#reticle{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.4);display:none}
+#arSvg{position:absolute;inset:0;width:100%;height:100%}
+.arbar{position:absolute;left:0;right:0;bottom:0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));background:rgba(20,18,15,.78);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.arbar b{font-size:28px;margin-right:auto}
+.arbar button{min-height:48px;padding:8px 16px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;font:inherit}
+#arHint{position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;text-align:center;background:rgba(20,18,15,.6);border-radius:8px;padding:8px}
+</style>
+<section class="panel" id="p-ar" aria-labelledby="t-ar" hidden>
+<p>Point the camera at the wall or floor, tap to drop a point, tap again for the next one. Each gap is shown in millimetres.</p>
+<div class="row"><button class="btn main" id="arStart" type="button">Start AR tape measure</button></div>
+<p class="msg" id="arMsg">Works in Chrome on Android phones that support Google's ARCore. On iPhone, use Photo measure, or Apple's built-in Measure app.</p>
+<ul class="list" id="arList"></ul>
+</section>
+
+</div>
+</main>
+
+<div id="arOverlay">
+<svg id="arSvg"></svg>
+<div id="reticle"></div>
+<div id="arHint">Move the phone slowly until the ring appears on the surface.</div>
+<div class="arbar"><b id="arRead">0 mm</b><button id="arUndo" type="button">Undo</button><button id="arDone" type="button">Done</button></div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmText = v => v >= 1000 ? `${Math.round(v).toLocaleString('en-GB')} mm (${(v / 1000).toFixed(2)} m)` : `${Math.round(v)} mm`;
+
+/* tabs */
+const tabs = [...document.querySelectorAll('.tabs button')];
+function show(p) {
+  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.p === p));
+  ['photo','level','ar'].forEach(k => { $('p-' + k).hidden = k !== p; });
+}
+tabs.forEach(b => b.addEventListener('click', () => { show(b.dataset.p); history.replaceState(null, '', '#' + b.dataset.p); }));
+if (['level','ar'].includes(location.hash.slice(1))) show(location.hash.slice(1));
+
+/* ---------- photo measure ---------- */
+const REF = {a4:[210, 297], a4l:[297, 210], card:[85.6, 53.98]};
+function solveH(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [u, v] = src.at(i), [x, y] = dst.at(i);
+    A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x);
+    A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A.at(r).at(c)) > Math.abs(A.at(p).at(c))) p = r;
+    [A[c], A[p]] = [A.at(p), A.at(c)]; [b[c], b[p]] = [b.at(p), b.at(c)];
+    const piv = A.at(c).at(c);
+    if (Math.abs(piv) < 1e-12) return null;
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A.at(r).at(c) / piv;
+      if (!f) continue;
+      for (let k = c; k < 8; k++) A[r][k] -= f * A.at(c).at(k);
+      b[r] -= f * b.at(c);
+    }
+  }
+  return b.map((v, i) => v / A.at(i).at(i));
+}
+const applyH = (h, [u, v]) => { const w = h[6] * u + h[7] * v + 1; return [(h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w]; };
+
+const pc = $('pc'), ctx = pc.getContext('2d');
+let img = null, demo = true, refPts = [], pts = [];
+const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+
+function demoScene() {
+  const W = 1000, Hh = 760;
+  pc.width = W; pc.height = Hh;
+  const wall = [[0, 0], [3000, 0], [3000, 2400], [0, 2400]];
+  const quad = [[120, 80], [880, 140], [870, 640], [130, 710]];
+  const f = solveH(wall, quad), P = p => applyH(f, p);
+  const poly = (pp, fill, stroke) => { ctx.beginPath(); pp.map(P).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); } };
+  const g = ctx.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#d8d3c8'); g.addColorStop(1, '#c4bdb0');
+  ctx.fillStyle = '#9b8f7c'; ctx.fillRect(0, 0, W, Hh);
+  poly(wall, g, '#6d6352');
+  poly([[400, 300], [1300, 300], [1300, 2400], [400, 2400]], '#8a6a3c', '#5a4424');
+  poly([[1180, 1300], [1230, 1300], [1230, 1340], [1180, 1340]], '#e0c27a');
+  poly([[1900, 900], [2110, 900], [2110, 1197], [1900, 1197]], '#ffffff', '#888');
+  ctx.fillStyle = '#555'; ctx.font = '14px Archivo, sans-serif';
+  const [ax, ay] = P([2005, 1060]); ctx.textAlign = 'center'; ctx.fillText('A4', ax, ay);
+  return {ref:[[1900, 900], [2110, 900], [2110, 1197], [1900, 1197]].map(P), m:[[0, 2400], [3000, 2400], [400, 2400], [1300, 2400], [1300, 300], [1300, 2400]].map(P)};
+}
+
+function drawPhoto() {
+  if (demo) demoScene();
+  else if (img) { ctx.drawImage(img, 0, 0, pc.width, pc.height); }
+  else { ctx.fillStyle = '#ccc'; ctx.fillRect(0, 0, pc.width, pc.height); }
+  const r = Math.max(6, pc.width / 140), lw = Math.max(2, pc.width / 400), fs = Math.max(15, pc.width / 50);
+  ctx.lineWidth = lw;
+  if (refPts.length) {
+    ctx.strokeStyle = '#2f7d32'; ctx.fillStyle = 'rgba(47,125,50,.25)';
+    ctx.beginPath(); refPts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (refPts.length === 4) { ctx.closePath(); ctx.fill(); } ctx.stroke();
+    refPts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#2f7d32'; ctx.fill(); });
+  }
+  const h = homography();
+  ctx.font = `600 ${fs}px Archivo, sans-serif`; ctx.textAlign = 'center';
+  for (let i = 0; i < pts.length; i += 2) {
+    const a = pts.at(i), b = pts.at(i + 1);
+    ctx.fillStyle = ctx.strokeStyle = '#c63b22';
+    ctx.beginPath(); ctx.arc(a[0], a[1], r, 0, 7); ctx.fill();
+    if (!b) continue;
+    ctx.beginPath(); ctx.arc(b[0], b[1], r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    if (h) {
+      const t = Math.round(dist(h, a, b)) + ' mm', mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - r * 2;
+      const w = ctx.measureText(t).width + 16;
+      ctx.fillStyle = 'rgba(28,25,21,.85)'; ctx.fillRect(mx - w / 2, my - fs, w, fs * 1.45);
+      ctx.fillStyle = '#fff'; ctx.fillText(t, mx, my + fs * .1);
+    }
+  }
+  updatePhotoText(h);
+}
+function homography() {
+  if (refPts.length < 4) return null;
+  const [w, hh] = REF[$('pref').value];
+  return solveH(refPts, [[0, 0], [w, 0], [w, hh], [0, hh]]);
+}
+function dist(h, a, b) { const p = applyH(h, a), q = applyH(h, b); return Math.hypot(p[0] - q[0], p[1] - q[1]); }
+function updatePhotoText(h) {
+  $('pstep').textContent = refPts.length < 4 ? `Tap the reference sheet's ${CORNERS.at(refPts.length)} corner (${refPts.length + 1} of 4)` : pts.length % 2 ? 'Tap the second point' : 'Tap the first point of a new measurement';
+  const items = [];
+  if (h) for (let i = 0; i + 1 < pts.length; i += 2) items.push(`<li><span>Measurement ${i / 2 + 1}</span><b>${esc(mmText(dist(h, pts.at(i), pts.at(i + 1))))}</b></li>`);
+  $('plist').innerHTML = items.join('');
+}
+function loadDemo() {
+  demo = true; img = null;
+  const d = demoScene();
+  $('pref').value = 'a4'; refPts = d.ref; pts = d.m; drawPhoto();
+}
+pc.addEventListener('click', e => {
+  const r = pc.getBoundingClientRect();
+  const p = [(e.clientX - r.left) * pc.width / r.width, (e.clientY - r.top) * pc.height / r.height];
+  if (refPts.length < 4) refPts.push(p); else pts.push(p);
+  drawPhoto();
+});
+$('pundo').addEventListener('click', () => { if (pts.length) pts.pop(); else refPts.pop(); drawPhoto(); });
+$('pclear').addEventListener('click', () => { pts = []; drawPhoto(); });
+$('pdemo').addEventListener('click', loadDemo);
+$('pref').addEventListener('change', drawPhoto);
+$('pfile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const sc = Math.min(1, 1600 / Math.max(im.width, im.height));
+    pc.width = Math.round(im.width * sc); pc.height = Math.round(im.height * sc);
+    img = im; demo = false; refPts = []; pts = []; drawPhoto();
+  };
+  im.src = url;
+});
+loadDemo();
+
+/* ---------- spirit level ---------- */
+const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let lv = {x:0, y:0, e:0, zx:0, zy:0, ze:0, on:false, got:false};
+try { Object.assign(lv, JSON.parse(localStorage.getItem('level-zero') || '{}'), {on:false, got:false}); } catch (e) {}
+const deg = r => r * 180 / Math.PI;
+function onMotion(ev) {
+  const g = ev.accelerationIncludingGravity;
+  if (!g || g.x == null) return;
+  lv.got = true;
+  const s = ios ? -1 : 1, ax = g.x * s, ay = g.y * s, az = g.z * s, k = 0.15;
+  const tx = deg(Math.atan2(ax, Math.hypot(ay, az))), ty = deg(Math.atan2(ay, Math.hypot(ax, az)));
+  let a = deg(Math.atan2(ax, ay)); a = ((a % 90) + 90) % 90; if (a > 45) a -= 90;
+  lv.x += (tx - lv.x) * k; lv.y += (ty - lv.y) * k; lv.e += (a - lv.e) * k;
+  drawLevel();
+}
+function drawLevel() {
+  const flat = $('lmode').value === 'flat';
+  let ang, mmPerM;
+  if (flat) {
+    const x = lv.x - lv.zx, y = lv.y - lv.zy, R = $('vial').clientWidth / 2 - 30;
+    ang = Math.hypot(x, y);
+    const c = Math.min(1, ang / 10), dir = Math.atan2(y, x);
+    $('bub').style.transform = `translate(${(-Math.cos(dir) * c * R).toFixed(1)}px, ${(Math.sin(dir) * c * R).toFixed(1)}px)`;
+  } else {
+    const e = lv.e - lv.ze, R = $('vial').clientWidth / 2 - 34;
+    ang = Math.abs(e);
+    $('bub').style.transform = `translate(${(Math.max(-1, Math.min(1, -e / 5)) * R).toFixed(1)}px, 0)`;
+  }
+  mmPerM = Math.tan(ang * Math.PI / 180) * 1000;
+  $('lang').textContent = ang.toFixed(1) + '°';
+  const ok = ang < 0.15;
+  $('lread').classList.toggle('ok', ok);
+  $('lmm').textContent = ok ? 'Level' : `${mmPerM.toFixed(1)} mm out per metre`;
+}
+async function startLevel() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { $('lmm').textContent = 'Motion access was refused. Allow it in Safari settings and try again.'; return; }
+    }
+  } catch (e) { $('lmm').textContent = 'This browser would not give access to the motion sensor.'; return; }
+  if (!lv.on) { window.addEventListener('devicemotion', onMotion); lv.on = true; }
+  $('lmm').textContent = 'Waiting for the motion sensor…';
+  setTimeout(() => { if (!lv.got) $('lmm').textContent = 'No motion sensor here. Open this page on a phone, on our website rather than in a preview.'; }, 2500);
+}
+function saveZero() { try { localStorage.setItem('level-zero', JSON.stringify({zx:lv.zx, zy:lv.zy, ze:lv.ze})); } catch (e) {} }
+$('lstart').addEventListener('click', startLevel);
+$('lzero').addEventListener('click', () => { lv.zx = lv.x; lv.zy = lv.y; lv.ze = lv.e; saveZero(); drawLevel(); });
+$('lclear').addEventListener('click', () => { lv.zx = lv.zy = lv.ze = 0; saveZero(); drawLevel(); });
+$('lmode').addEventListener('change', () => { $('vial').className = 'vial ' + $('lmode').value; drawLevel(); });
+window.__lvMotion = onMotion;
+
+/* ---------- AR tape measure ---------- */
+const ar = {session:null, ref:null, hit:null, pts:[], cur:null};
+function mul(m, v) { return [0, 1, 2, 3].map(r => m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]); }
+function project(view, p) {
+  const c = mul(view.projectionMatrix, mul(view.transform.inverse.matrix, [p.x, p.y, p.z, 1]));
+  if (c[3] <= 0) return null;
+  return [(c[0] / c[3] + 1) / 2 * innerWidth, (1 - c[1] / c[3]) / 2 * innerHeight];
+}
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * 1000;
+function arList() {
+  const segs = [];
+  for (let i = 1; i < ar.pts.length; i++) segs.push(gap(ar.pts.at(i - 1), ar.pts.at(i)));
+  $('arRead').textContent = segs.length ? mmText(segs.at(-1)) : 'Tap to drop a point';
+  $('arList').innerHTML = segs.map((v, i) => `<li><span>Gap ${i + 1}</span><b>${esc(mmText(v))}</b></li>`).join('');
+}
+async function startAR() {
+  const msg = $('arMsg');
+  if (!navigator.xr) { msg.textContent = 'This browser has no AR support. Use Chrome on an Android phone with ARCore, or use Photo measure.'; return; }
+  let okAR = false;
+  try { okAR = await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) {}
+  if (!okAR) { msg.textContent = 'AR is not supported on this device or in this preview. Use Chrome on an Android phone with ARCore, or use Photo measure.'; return; }
+  try {
+    const s = await navigator.xr.requestSession('immersive-ar', {requiredFeatures:['hit-test', 'dom-overlay'], domOverlay:{root:$('arOverlay')}});
+    ar.session = s; ar.pts = [];
+    const cv = document.createElement('canvas'), gl = cv.getContext('webgl', {xrCompatible:true});
+    s.updateRenderState({baseLayer:new XRWebGLLayer(s, gl)});
+    ar.ref = await s.requestReferenceSpace('local');
+    const viewer = await s.requestReferenceSpace('viewer');
+    ar.hit = await s.requestHitTestSource({space:viewer});
+    $('arOverlay').classList.add('on'); arList();
+    s.addEventListener('select', () => { if (ar.cur) { ar.pts.push(ar.cur); arList(); } });
+    s.addEventListener('end', () => { $('arOverlay').classList.remove('on'); ar.session = null; msg.textContent = ar.pts.length > 1 ? 'Session ended. Your measurements are below.' : 'Session ended.'; });
+    const frame = (t, f) => {
+      s.requestAnimationFrame(frame);
+      const layer = s.renderState.baseLayer;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      const pose = f.getViewerPose(ar.ref);
+      if (!pose) return;
+      const view = pose.views.at(0), hits = f.getHitTestResults(ar.hit), ret = $('reticle');
+      ar.cur = null;
+      if (hits.length) {
+        const hp = hits.at(0).getPose(ar.ref);
+        if (hp) ar.cur = {x:hp.transform.position.x, y:hp.transform.position.y, z:hp.transform.position.z};
+      }
+      const rp = ar.cur && project(view, ar.cur);
+      ret.style.display = rp ? 'block' : 'none';
+      $('arHint').style.display = rp ? 'none' : 'block';
+      if (rp) { ret.style.left = rp[0] + 'px'; ret.style.top = rp[1] + 'px'; }
+      const sp = ar.pts.map(p => project(view, p));
+      let svg = '';
+      for (let i = 1; i < sp.length; i++) { const a = sp.at(i - 1), b = sp.at(i); if (a && b) svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff7a5c" stroke-width="4"/>`; }
+      const last = sp.at(-1);
+      if (last && rp) svg += `<line x1="${last[0]}" y1="${last[1]}" x2="${rp[0]}" y2="${rp[1]}" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/>`;
+      sp.forEach(p => { if (p) svg += `<circle cx="${p[0]}" cy="${p[1]}" r="8" fill="#ff7a5c" stroke="#fff" stroke-width="2"/>`; });
+      $('arSvg').innerHTML = svg;
+      if (ar.pts.length && ar.cur) $('arRead').textContent = mmText(gap(ar.pts.at(-1), ar.cur));
+    };
+    s.requestAnimationFrame(frame);
+  } catch (e) { msg.textContent = 'Could not start AR here: ' + (e && e.message ? e.message : 'the camera was blocked') + '. On our website in Chrome on Android it asks for the camera.'; }
+}
+$('arStart').addEventListener('click', startAR);
+$('arUndo').addEventListener('click', () => { ar.pts.pop(); arList(); });
+$('arDone').addEventListener('click', () => { if (ar.session) ar.session.end(); });
+}
+</script>
+</body>
+</html>

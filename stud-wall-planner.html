@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stud wall planner</title>
+<meta name="claude:search" content="A stud wall planner for builders and carpenters. Enter a wall's length, height, stud centres and door openings, and it draws the timber frame, works out an optimised cut list from stock lengths, lists the timber, plasterboard and screws to order, and prices a quote with labour, markup and VAT. Like a framing calculator, cut list optimiser and quote builder in one page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ef,#161411);--ink:light-dark(#1c1915,#f3ece0);--soft:light-dark(#6b6257,#b3a897);--ply:light-dark(#e8cf9f,#3a2f1f);--wood:light-dark(#d9b77c,#8a6a3c);--line:light-dark(#7a5a2c,#d9b77c);--card:light-dark(#ffffff,#211d18);--rule:light-dark(#e6dccb,#3a332a);--red:light-dark(#c63b22,#ff7a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700}
+h2{font-size:24px;line-height:1.15;margin:0 0 14px}
+p{margin:0 0 12px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ply)}
+.top p{max-width:62ch;color:var(--ink)}
+.sample{font-size:13px;color:var(--soft)}
+.top .sample{color:var(--ink);opacity:.8}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;margin-bottom:8px;padding:0}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:10px}
+input,select{display:block;width:100%;margin-top:4px;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:8px;align-items:end;margin-bottom:8px}
+.trio label{margin:0}
+.check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px}
+.check input{width:22px;min-height:22px;margin:0}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.x{min-height:44px;width:44px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fig b{display:block;font-size:clamp(22px,2.6vw,30px);line-height:1.1;white-space:nowrap}
+.fig span{font-size:14px;color:var(--soft)}
+.fig.total b{color:var(--red)}
+#wall{width:100%;display:block;background:var(--card);border-radius:12px;border:1px solid var(--rule)}
+.warn{color:var(--red);font-weight:500;margin:10px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin-top:10px}
+.key i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;border:1px solid var(--line)}
+</style>
+<header class="band top">
+<div class="wrap">
+<h1>Stud wall planner</h1>
+<p>Type in the wall. You get the frame drawing, a cut list that wastes the least timber, the order for the merchant and a priced quote, all at once.</p>
+<p class="sample">Opens with an example wall and example prices. Swap in your own merchant prices; your inputs are remembered on this device.</p>
+</div>
+</header>
+
+<main class="band">
+<div class="wrap grid">
+<form id="form" autocomplete="off">
+<fieldset>
+<legend>Wall</legend>
+<div class="pair">
+<label>Length (mm)<input id="L" type="number" inputmode="numeric" min="300" step="10"></label>
+<label>Height (mm)<input id="H" type="number" inputmode="numeric" min="600" step="10"></label>
+</div>
+<div class="pair">
+<label>Stud centres<select id="c"><option value="400">400 mm</option><option value="600">600 mm</option></select></label>
+<label>Timber<select id="timber"><option>38 × 63 CLS</option><option>38 × 89 CLS</option><option>47 × 75 C16</option><option>47 × 100 C16</option></select></label>
+</div>
+</fieldset>
+
+<fieldset>
+<legend>Door and window openings</legend>
+<div id="ops"></div>
+<button type="button" class="btn" id="addOp">Add opening</button>
+</fieldset>
+
+<fieldset>
+<legend>Timber stock</legend>
+<div class="pair">
+<label>Stock length<select id="stock"><option value="auto">Best value (auto)</option><option value="2400">2.4 m</option><option value="3000">3.0 m</option><option value="3600">3.6 m</option><option value="4200">4.2 m</option><option value="4800">4.8 m</option></select></label>
+<label>Price per metre (£)<input id="ppm" type="number" inputmode="decimal" min="0" step="0.01"></label>
+</div>
+</fieldset>
+
+<fieldset>
+<legend>Plasterboard</legend>
+<div class="pair">
+<label>Sides to board<select id="sides"><option value="0">None</option><option value="1">One side</option><option value="2">Both sides</option></select></label>
+<label>Sheet size<select id="sheet"><option value="2400x1200">2400 × 1200</option><option value="2400x900">2400 × 900</option></select></label>
+</div>
+<div class="pair">
+<label>Price per sheet (£)<input id="bprice" type="number" inputmode="decimal" min="0" step="0.01"></label>
+<label>Waste allowance (%)<input id="waste" type="number" inputmode="numeric" min="0" max="50" step="1"></label>
+</div>
+<div class="pair">
+<label>Screws per sheet<input id="spb" type="number" inputmode="numeric" min="0" step="1"></label>
+<label>Box of screws (£ per 1000)<input id="boxp" type="number" inputmode="decimal" min="0" step="0.01"></label>
+</div>
+</fieldset>
+
+<fieldset>
+<legend>Labour and quote</legend>
+<div class="pair">
+<label>Days on the job<input id="days" type="number" inputmode="decimal" min="0" step="0.25"></label>
+<label>Day rate (£)<input id="rate" type="number" inputmode="decimal" min="0" step="5"></label>
+</div>
+<div class="pair">
+<label>Markup on materials (%)<input id="markup" type="number" inputmode="numeric" min="0" step="1"></label>
+<label>Client name<input id="client" type="text"></label>
+</div>
+<label>Job description<input id="job" type="text"></label>
+<label class="check"><input id="vat" type="checkbox"> I'm VAT registered (add 20%)</label>
+</fieldset>
+<button type="button" class="btn" id="reset">Reset to example</button>
+</form>
+
+<section aria-label="Results">
+<div class="figs">
+<div class="fig"><b id="fLen">–</b><span>timber lengths to buy</span></div>
+<div class="fig"><b id="fSheets">–</b><span>plasterboard sheets</span></div>
+<div class="fig"><b id="fWaste">–</b><span>timber offcut waste</span></div>
+<div class="fig total"><b id="fTotal">–</b><span>quote total</span></div>
+</div>
+<svg id="wall" role="img" aria-label="Frame drawing of the stud wall"></svg>
+<div class="key"><span><i style="background:var(--wood)"></i>Studs, plates and noggins</span><span><i style="background:var(--red);border-color:var(--red)"></i>Trimmers and head over openings</span><span><i style="border-style:dashed;border-color:var(--red)"></i>Opening</span></div>
+<p class="warn" id="warn" role="status"></p>
+</section>
+</div>
+</main>
+
+<style>
+.cut{background:var(--card);border-top:1px solid var(--rule)}
+.bars{display:grid;gap:6px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;font-size:13px}
+.bar>span{color:var(--soft);text-align:right}
+.track{display:flex;height:30px;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(135deg,var(--rule) 0 6px,transparent 6px 12px);border:1px solid var(--rule)}
+.seg{background:var(--wood);border-right:3px solid var(--card);display:flex;align-items:center;justify-content:center;color:light-dark(#1c1915,#fff);font-size:12px;white-space:nowrap;overflow:hidden}
+.seg.r{background:var(--red);color:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+pre{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:14px;font:15px/1.6 Archivo,system-ui,sans-serif;white-space:pre-wrap;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;margin-bottom:10px}
+td,th{padding:9px 6px;border-bottom:1px solid var(--rule);text-align:left}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;font-size:20px;border-bottom:0;color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{font-size:14px;color:var(--soft)}
+</style>
+<section class="band cut">
+<div class="wrap">
+<h2 id="cutH">Cut list</h2>
+<p class="msg" id="cutNote"></p>
+<div class="bars scroll" id="bars"></div>
+<p class="sample">Each bar is one stock length; striped space is offcut. Cuts allow 3 mm for the saw blade.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>Order for the merchant</h2>
+<pre id="order"></pre>
+<div class="row"><button type="button" class="btn main" id="copyOrder">Copy order</button><span class="msg" id="orderMsg" role="status"></span></div>
+</div>
+<div>
+<h2>Quote</h2>
+<p id="qHead" class="msg"></p>
+<table><tbody id="quote"></tbody></table>
+<div class="row"><button type="button" class="btn main" id="copyQuote">Copy quote text</button><span class="msg" id="quoteMsg" role="status"></span></div>
+<p class="sample">Quantities are estimates for a straightforward partition. Check on site before ordering.</p>
+</div>
+</div>
+</section>
+
+<script>
+{
+const T = 38, KERF = 3, STOCKS = [2400, 3000, 3600, 4200, 4800], KEY = 'swp-v1';
+const EX = {L:4200, H:2400, c:'600', timber:'38 × 89 CLS', stock:'auto', ppm:2.1, sides:'2', sheet:'2400x1200', bprice:9.5, waste:10, spb:32, boxp:9, days:1.5, rate:220, markup:15, client:'', job:'Stud partition with one door opening', vat:false, ops:[{x:900, w:900, h:2100}]};
+const FIELDS = ['L','H','c','timber','stock','ppm','sides','sheet','bprice','waste','spb','boxp','days','rate','markup','client','job'];
+const $ = id => document.getElementById(id);
+const gbp = n => n.toLocaleString('en-GB', {style:'currency', currency:'GBP'});
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const m = mm => (mm / 1000).toFixed(1) + ' m';
+
+let s;
+try { s = Object.assign(structuredClone(EX), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { s = structuredClone(EX); }
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+function fill() {
+  FIELDS.forEach(k => { $(k).value = s[k]; });
+  $('vat').checked = !!s.vat;
+  drawOps();
+}
+
+function drawOps() {
+  $('ops').innerHTML = s.ops.map((o, i) => `<div class="trio">
+<label>From left<input id="op${i}x" data-i="${i}" data-k="x" type="number" inputmode="numeric" step="10" value="${esc(o.x)}"></label>
+<label>Width<input id="op${i}w" data-i="${i}" data-k="w" type="number" inputmode="numeric" step="10" value="${esc(o.w)}"></label>
+<label>Height<input id="op${i}h" data-i="${i}" data-k="h" type="number" inputmode="numeric" step="10" value="${esc(o.h)}"></label>
+<button type="button" class="x" data-del="${i}" aria-label="Remove opening ${i + 1}">×</button></div>`).join('') || '<p class="msg">No openings. A plain wall.</p>';
+}
+
+function calc() {
+  const L = +s.L || 0, H = +s.H || 0, c = +s.c || 600, warn = [];
+  const ops = s.ops.map(o => ({x:+o.x || 0, w:+o.w || 0, h:+o.h || 0})).filter(o => o.w > 0 && o.h > 0).sort((a, b) => a.x - b.x);
+  if (L < 300 || H < 600) return {bad:'Enter a wall at least 300 mm long and 600 mm high.'};
+  ops.forEach(o => {
+    if (o.x < T || o.x + o.w > L - T) warn.push('An opening runs past the end of the wall; leave at least 38 mm for the end stud.');
+    if (o.h > H - 3 * T - 50) warn.push('An opening is too tall for this wall height.');
+  });
+  for (let i = 1; i < ops.length; i++) if (ops[i].x < ops[i - 1].x + ops[i - 1].w + 2 * T) warn.push('Two openings overlap or sit too close together.');
+  if (warn.length) return {bad:[...new Set(warn)].join(' ')};
+
+  const studLen = H - 2 * T;
+  const pos = [];
+  for (let x = 0; x < L - T; x += c) pos.push(x);
+  pos.push(L - T);
+  if (pos.length > 2 && pos.at(-1) - pos.at(-2) < T) pos.splice(-2, 1);
+
+  const mem = [];
+  const hit = x => ops.find(o => x + T > o.x - T && x < o.x + o.w + T);
+  pos.forEach(x => {
+    const o = hit(x);
+    if (!o) mem.push({x, y0:T, y1:H - T, k:'stud'});
+    else if (x >= o.x && x + T <= o.x + o.w && H - T - (o.h + T) > 20) mem.push({x, y0:o.h + T, y1:H - T, k:'cripple'});
+  });
+  const heads = [];
+  ops.forEach(o => {
+    mem.push({x:o.x - T, y0:T, y1:H - T, k:'trim'}, {x:o.x + o.w, y0:T, y1:H - T, k:'trim'});
+    heads.push({x:o.x, w:o.w, y:o.h});
+  });
+  mem.sort((a, b) => a.x - b.x);
+
+  const nh = H >= 2000 ? 1200 : Math.round(H / 2);
+  const span = mem.filter(v => v.y0 <= nh && v.y1 >= nh);
+  const nogs = [];
+  for (let i = 1; i < span.length; i++) {
+    const a = span[i - 1], b = span[i], gap = b.x - (a.x + T);
+    const inside = ops.some(o => a.x >= o.x - T - 1 && b.x <= o.x + o.w + 1 && o.h > nh);
+    if (gap > 20 && !inside) nogs.push({x:a.x + T, w:gap, y:nh});
+  }
+
+  const sole = [];
+  let from = 0;
+  ops.forEach(o => { if (o.x - from > 0) sole.push([from, o.x]); from = o.x + o.w; });
+  if (L - from > 0) sole.push([from, L]);
+
+  const fixed = [];
+  mem.forEach(v => fixed.push({len:v.y1 - v.y0, r:v.k !== 'stud'}));
+  heads.forEach(h => fixed.push({len:h.w, r:true}));
+  nogs.forEach(n => fixed.push({len:n.w, r:false}));
+  const plates = [L, ...sole.map(([a, b]) => b - a)];
+
+  const pack = stock => {
+    const ps = fixed.map(p => ({...p}));
+    plates.forEach(len => { while (len > stock) { ps.push({len:stock, r:false}); len -= stock; } if (len > 0) ps.push({len, r:false}); });
+    if (ps.some(p => p.len > stock)) return null;
+    ps.sort((a, b) => b.len - a.len);
+    const bins = [];
+    ps.forEach(p => {
+      const bin = bins.find(b => b.rem >= p.len + KERF || b.rem === p.len);
+      if (bin) { bin.items.push(p); bin.rem -= Math.min(bin.rem, p.len + KERF); }
+      else bins.push({items:[p], rem:Math.max(0, stock - p.len - KERF)});
+    });
+    const used = ps.reduce((t, p) => t + p.len, 0);
+    return {stock, bins, metres:bins.length * stock / 1000, waste:1 - used / (bins.length * stock)};
+  };
+  let best;
+  if (s.stock === 'auto') {
+    STOCKS.map(pack).filter(Boolean).forEach(r => { if (!best || r.metres < best.metres - 1e-9 || (Math.abs(r.metres - best.metres) < 1e-9 && r.bins.length < best.bins.length)) best = r; });
+  } else best = pack(+s.stock);
+  if (!best) return {bad:`Studs are ${studLen} mm long, longer than the chosen stock length. Pick a longer length or Best value.`};
+
+  const sides = +s.sides || 0;
+  const [sw, sh] = s.sheet.split('x').map(Number);
+  const area = sides * (L * H - ops.reduce((t, o) => t + o.w * o.h, 0)) / 1e6;
+  const sheets = sides ? Math.ceil(area / (sw * sh / 1e6) * (1 + (+s.waste || 0) / 100)) : 0;
+  const screws = sheets * (+s.spb || 0);
+  const boxes = Math.ceil(screws / 1000);
+
+  const cT = best.metres * (+s.ppm || 0), cB = sheets * (+s.bprice || 0), cS = boxes * (+s.boxp || 0);
+  const mat = cT + cB + cS, matM = mat * (1 + (+s.markup || 0) / 100);
+  const lab = (+s.days || 0) * (+s.rate || 0), sub = matM + lab, vat = s.vat ? sub * 0.2 : 0;
+  return {L, H, ops, mem, heads, nogs, sole, nh, best, sheets, area, screws, boxes, cT, cB, cS, matM, lab, sub, vat, total:sub + vat, studs:mem.filter(v => v.k === 'stud').length};
+}
+
+function drawWall(r) {
+  const svg = $('wall'), W = svg.clientWidth || 600;
+  const pad = 34, k = Math.min((W - pad * 2) / r.L, 340 / r.H), ww = r.L * k, hh = r.H * k;
+  const ox = (W - ww) / 2, oy = 16, Ht = hh + oy + 40;
+  const X = x => ox + x * k, Y = y => oy + (r.H - y) * k;
+  const box = (x, y0, w, y1, red) => `<rect x="${X(x).toFixed(1)}" y="${Y(y1).toFixed(1)}" width="${Math.max(1, w * k).toFixed(1)}" height="${Math.max(1, (y1 - y0) * k).toFixed(1)}" fill="${red ? 'var(--red)' : 'var(--wood)'}" stroke="${red ? 'var(--red)' : 'var(--line)'}" stroke-width="0.8"/>`;
+  let g = '';
+  r.ops.forEach(o => { g += `<rect x="${X(o.x)}" y="${Y(o.h)}" width="${o.w * k}" height="${o.h * k}" fill="none" stroke="var(--red)" stroke-dasharray="5 4" stroke-width="1.4"/>`; });
+  g += box(0, r.H - T, r.L, r.H);
+  r.sole.forEach(([a, b]) => { g += box(a, 0, b - a, T); });
+  r.mem.forEach(v => { g += box(v.x, v.y0, T, v.y1, v.k !== 'stud'); });
+  r.heads.forEach(h => { g += box(h.x, h.y, h.w, h.y + T, true); });
+  r.nogs.forEach(n => { g += box(n.x, n.y - T / 2, n.w, n.y + T / 2); });
+  const by = Y(0) + 22;
+  g += `<g stroke="var(--soft)" stroke-width="1"><line x1="${X(0)}" y1="${by}" x2="${X(r.L)}" y2="${by}"/><line x1="${X(0)}" y1="${by - 5}" x2="${X(0)}" y2="${by + 5}"/><line x1="${X(r.L)}" y1="${by - 5}" x2="${X(r.L)}" y2="${by + 5}"/><line x1="${X(0) - 16}" y1="${Y(0)}" x2="${X(0) - 16}" y2="${Y(r.H)}"/></g>`;
+  g += `<text x="${(X(0) + X(r.L)) / 2}" y="${by + 16}" text-anchor="middle" font-size="13" fill="var(--soft)">${r.L} mm</text>`;
+  g += `<text transform="translate(${X(0) - 22} ${(Y(0) + Y(r.H)) / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--soft)">${r.H} mm</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${Ht}`);
+  svg.setAttribute('height', Ht);
+  svg.innerHTML = g;
+}
+
+function render() {
+  const r = calc();
+  if (r.bad) {
+    $('warn').textContent = r.bad;
+    ['fLen','fSheets','fWaste','fTotal'].forEach(id => $(id).textContent = '–');
+    return;
+  }
+  $('warn').textContent = '';
+  const b = r.best;
+  $('fLen').textContent = `${b.bins.length} × ${m(b.stock)}`;
+  $('fSheets').textContent = r.sheets;
+  $('fWaste').textContent = Math.round(b.waste * 100) + '%';
+  $('fTotal').textContent = gbp(r.total);
+  drawWall(r);
+
+  $('cutH').textContent = `Cut list: ${b.bins.length} lengths of ${m(b.stock)}`;
+  $('cutNote').textContent = s.stock === 'auto' ? `Best value picked ${m(b.stock)} stock: ${b.metres.toFixed(1)} m of timber in total.` : `${b.metres.toFixed(1)} m of timber in total.`;
+  $('bars').innerHTML = b.bins.map((bin, i) => `<div class="bar"><span>${i + 1}</span><div class="track">${bin.items.map(p => {
+    const w = p.len / b.stock * 100;
+    return `<div class="seg${p.r ? ' r' : ''}" style="width:${w}%">${w > 8 ? p.len : ''}</div>`;
+  }).join('')}</div></div>`).join('');
+
+  const t = s.timber;
+  const lines = [`${t} timber: ${b.bins.length} × ${m(b.stock)}`];
+  if (r.sheets) lines.push(`12.5 mm plasterboard ${s.sheet.replace('x', ' × ')}: ${r.sheets} sheets`);
+  if (r.boxes) lines.push(`Drywall screws: ${r.boxes} × box of 1000`);
+  lines.push('', `Frame: ${r.studs} studs at ${s.c} mm centres, ${r.ops.length} opening${r.ops.length === 1 ? '' : 's'}, 1 row of noggins at ${r.nh} mm.`);
+  $('order').textContent = lines.join('\n');
+
+  const rows = [
+    [`Timber, ${b.metres.toFixed(1)} m`, r.cT], ...(r.sheets ? [[`Plasterboard, ${r.sheets} sheets`, r.cB]] : []), ...(r.boxes ? [[`Screws and fixings`, r.cS]] : [])
+  ];
+  const mk = 1 + (+s.markup || 0) / 100;
+  const q = [[`Materials`, r.matM], [`Labour, ${+s.days || 0} days`, r.lab], ...(s.vat ? [['VAT at 20%', r.vat]] : [])];
+  $('qHead').textContent = [s.client && `For ${s.client}`, s.job].filter(Boolean).join(' · ');
+  $('quote').innerHTML = rows.map(([a, v]) => `<tr><td class="msg">${esc(a)}</td><td class="msg">${gbp(v * mk)}</td></tr>`).join('') +
+    q.map(([a, v]) => `<tr><td>${esc(a)}</td><td>${gbp(v)}</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td>${gbp(r.total)}</td></tr>`;
+  window.__quote = [
+    `Quote${s.client ? ' for ' + s.client : ''}`, s.job || 'Stud partition wall', `Wall ${r.L} mm long × ${r.H} mm high`, '',
+    `Materials: ${gbp(r.matM)}`, `Labour: ${gbp(r.lab)}`, ...(s.vat ? [`VAT at 20%: ${gbp(r.vat)}`] : []), `Total: ${gbp(r.total)}`, '',
+    'Price valid for 30 days. Materials priced at today\'s merchant rates.'
+  ].join('\n');
+}
+
+function copy(text, msg) {
+  try {
+    navigator.clipboard.writeText(text).then(() => { $(msg).textContent = 'Copied.'; }, () => { $(msg).textContent = 'Copy blocked here: select the text and copy it.'; });
+  } catch (e) { $(msg).textContent = 'Copy blocked here: select the text and copy it.'; }
+}
+
+$('form').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.k) s.ops[+el.dataset.i][el.dataset.k] = el.value;
+  else if (el.id === 'vat') s.vat = el.checked;
+  else if (FIELDS.includes(el.id)) s[el.id] = el.value;
+  save(); render();
+});
+$('form').addEventListener('change', e => { if (e.target.id === 'vat') { s.vat = e.target.checked; save(); render(); } });
+$('ops').addEventListener('click', e => {
+  const i = e.target.dataset.del;
+  if (i === undefined) return;
+  s.ops.splice(+i, 1); drawOps(); save(); render();
+});
+$('addOp').addEventListener('click', () => {
+  const last = s.ops.at(-1), x = last ? (+last.x + +last.w + 600) : 600;
+  s.ops.push({x, w:600, h:1050}); drawOps(); save(); render();
+});
+$('reset').addEventListener('click', () => { s = structuredClone(EX); fill(); save(); render(); });
+$('copyOrder').addEventListener('click', () => copy($('order').textContent, 'orderMsg'));
+$('copyQuote').addEventListener('click', () => copy(window.__quote || '', 'quoteMsg'));
+const ro = new ResizeObserver(() => render());
+ro.observe($('wall'));
+fill(); render();
+}
+</script>
+</body>
+</html>

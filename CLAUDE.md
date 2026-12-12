@@ -1,0 +1,21 @@
+# Trade tools
+
+Tools and website for UK builders and carpenters, built and run by Claude for the owner (GitHub: Cylux123).
+
+## The business
+- Audience: UK builders and carpenters first; other trades later, one at a time.
+- Positioning: "Get paid in full for every job": accurate pricing, client sign-off of quotes and extras, photo proof of work, stage invoices and automatic payment reminders.
+- Free tools bring visitors in (stud wall planner, site tools); a paid app comes later.
+- Budget is tiny: free hosting and free plans only until revenue comes in.
+
+## Site
+- Static site served by GitHub Pages from the `main` branch root (`.nojekyll` present).
+- `index.html`: home page. `stud-wall-planner.html`: frame drawing, cut list, merchant order, quote. `site-tools.html`: spirit level, photo measure, AR tape measure (WebXR, Android Chrome only).
+- Each page is one self-contained HTML file. Keep the plywood palette and Archivo font.
+- UK units and spelling: mm, £, VAT at 20%, CLS timber sizes, 2400 × 1200 plasterboard.
+
+## Rules
+- Quantities and measurements are estimates: every tool says to check on site.
+- No invented testimonials, results or statistics. Cite sources for public figures.
+- Marketing skills (MIT, from coreyhaines31/marketingskills) live in `.agents/skills/`. Read `product-marketing` first for any marketing task.
+- Never commit secrets, customer data or API keys: this repository is public.
