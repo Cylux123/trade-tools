@@ -77,3 +77,20 @@ dialog.sheet h3{margin:0 0 12px;font-size:20px}
   body,body.tt{background:#fff!important;color:#000!important;padding:0!important}
   .doc{border:0!important;box-shadow:none!important}
 }
+
+.art{width:100%}
+.art.small{max-width:150px;margin:0 auto 6px}
+.gart{display:block;width:84px;flex:none}
+.card.step{display:grid;grid-template-columns:1fr;gap:10px;padding:16px}
+.card.step .art{max-width:260px;margin:0 auto;background:var(--tint);border-radius:14px;padding:8px}
+.card.step h3{margin:0 0 4px;font-size:21px}
+.card.step p{margin:0 0 10px}
+.card.guide{background:var(--tint)}
+.card.guide .gart{width:96px}
+.empty{text-align:center}
+.empty p{margin:0}
+:root{--wood:light-dark(#d9b77c,#8a6a3c)}
+
+.card.row{flex-wrap:nowrap}
+.card.row .gart{align-self:center}
+.card.link.row{display:flex;align-items:center;gap:12px}
