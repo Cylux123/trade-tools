@@ -1,0 +1,30 @@
+/* Trade Tools app shell: warm workshop look, shared by every screen */
+:root{--tabh:64px;--bar:light-dark(#fffaf0,#1f1b16);--grain:light-dark(rgba(140,100,50,.10),rgba(255,220,160,.05))}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 8px)!important}
+
+/* plywood header with a light grain */
+header.top,header.app{
+  background-color:var(--ply);
+  background-image:repeating-linear-gradient(176deg,transparent 0 16px,var(--grain) 16px 18px,transparent 18px 34px);
+}
+header.top h1{font-size:30px!important;margin-bottom:4px}
+header.top p:not(.sample){font-size:15px;max-width:52ch;opacity:.85}
+header.top .sample{display:none}
+.apphome{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:inherit;text-decoration:none;padding:4px 0 10px;font-size:16px}
+
+/* buttons: chunkier for site use */
+.btn{min-height:48px!important;border-radius:12px!important;font-weight:600}
+.btn.main{background:var(--red,#c63b22)!important;border-color:var(--red,#c63b22)!important;color:#fff!important}
+
+/* bottom tab bar */
+nav.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;
+  height:calc(var(--tabh) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:var(--bar);border-top:1px solid var(--rule,var(--line,#e6dccb));
+  box-shadow:0 -6px 18px rgba(60,40,10,.08)}
+nav.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--soft);text-decoration:none;font:600 12px/1 Archivo,system-ui,sans-serif;letter-spacing:.02em}
+nav.tabbar a svg{width:26px;height:26px}
+nav.tabbar a[aria-current=page]{color:var(--red,#c63b22)}
+nav.tabbar a[aria-current=page] svg{stroke-width:2.6}
+@media (min-width:700px){nav.tabbar{left:50%;right:auto;width:520px;transform:translateX(-50%);border-radius:18px 18px 0 0;border:1px solid var(--rule,var(--line,#e6dccb));border-bottom:0}}
