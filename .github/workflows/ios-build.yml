@@ -1,13 +1,7 @@
 name: iOS app build
 
+# Manual only for now: run it from the Actions tab when we're ready for the App Store.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'stud-wall-planner.html'
-      - 'site-tools.html'
-      - '.github/workflows/ios-build.yml'
   workflow_dispatch:
 
 jobs:
