@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cutting list · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+<style>
+.bar{display:flex;gap:8px;align-items:center;margin:6px 0}
+.bar>span{width:22px;font-size:13px;color:var(--soft);text-align:right;flex:none}
+.track{flex:1;display:flex;height:32px;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--tint)}
+.seg{background:light-dark(#d9b77c,#8a6a3c);border-right:2px solid var(--bg);font-size:12px;display:grid;place-items:center;overflow:hidden;color:#1c1915}
+.seg.off{background:transparent;color:var(--soft);border:0}
+.pieceRow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.pieceRow input{min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chips label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--rule);border-radius:99px;background:var(--card);font-size:15px;font-weight:600}
+.chips input{width:18px;height:18px;margin:0}
+</style>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" id="back" href="tools.html">‹ Tools</a><h1>Cutting list</h1><p>List what you need to cut. It works out the fewest lengths to buy and what's left over.</p></header>
+<main>
+<div id="jobbar"></div>
+<div class="card">
+<div class="row between" style="margin-bottom:8px"><b>Pieces to cut</b><button class="btn small" id="imp" type="button" hidden>Use the stud wall pieces</button></div>
+<div class="muted" style="display:flex;gap:8px;margin-bottom:4px"><span style="flex:2">Length (mm)</span><span style="flex:1">How many</span><span style="width:44px"></span></div>
+<div id="pieces"></div>
+<button class="btn small" id="add" type="button">＋ Add a piece</button>
+</div>
+<div class="card">
+<b>Timber lengths you can buy</b><p class="muted" style="margin:2px 0 8px">Tick the lengths your merchant stocks. It picks the one that wastes least.</p>
+<div class="chips" id="stocks"></div>
+<div class="row"><label class="f grow" style="margin:0">Saw cut (mm)<input id="kerf" type="number" inputmode="decimal" min="0" step="0.5"></label>
+<label class="f grow" style="margin:0">Price per metre (£)<input id="price" type="number" inputmode="decimal" min="0" step="0.05"></label>
+<label class="f grow" style="margin:0">Keep offcuts over (mm)<input id="reuse" type="number" inputmode="numeric" min="0"></label></div>
+</div>
+<p class="msg" id="warn" role="alert" style="color:var(--red);font-weight:600"></p>
+<div class="stats"><div class="stat"><b id="fBars">–</b><span>lengths to buy</span></div><div class="stat"><b id="fCost">–</b><span id="fCostL">estimated cost</span></div><div class="stat"><b id="fWaste">–</b><span>waste</span></div><div class="stat"><b id="fReuse">–</b><span>reusable offcuts</span></div></div>
+<div class="card"><b id="cutH">Cutting plan</b><p class="muted" id="cutNote"></p><div id="bars"></div></div>
+<div class="card"><b>To buy</b><pre id="buy" style="white-space:pre-wrap;font:inherit;margin:6px 0 10px"></pre><div class="row"><button class="btn small" id="copy" type="button">Copy list</button></div></div>
+<p class="muted">The plan is an estimate and allows for the saw cut you enter. Check every length on site before cutting.</p>
+</main>
+</div>
+<script src="app.js"></script>
+<script>
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+const STOCKS = [2400, 3000, 3600, 4200, 4800];
+const job = T.job(T.qs('job'));
+const DEF = {pieces: [{len: 1200, qty: 4}, {len: 2350, qty: 6}], stocks: STOCKS.slice(), kerf: 3, price: 2.1, reuse: 300};
+let s = JSON.parse(JSON.stringify(job && job.cutlist && job.cutlist.inputs ? job.cutlist.inputs : DEF));
+if (job) {
+  $('back').href = 'job.html?id=' + encodeURIComponent(job.id); $('back').textContent = '‹ Back to job';
+  $('jobbar').innerHTML = `<div class="jobbar"><span>Saving into <b>${esc(T.jobTitle(job))}</b></span><a href="job.html?id=${encodeURIComponent(job.id)}">Open job</a></div>`;
+  if (job.planSummary && !(job.cutlist && job.cutlist.inputs)) { s.pieces = job.planSummary.pieces.map(p => ({len: p.len, qty: p.qty})); s.price = job.planSummary.price || s.price; }
+  if (job.planSummary) $('imp').hidden = false;
+}
+$('imp').onclick = () => { s.pieces = job.planSummary.pieces.map(p => ({len: p.len, qty: p.qty})); s.price = job.planSummary.price || s.price; fill(); run(); };
+
+function fill() {
+  $('pieces').innerHTML = s.pieces.map((p, i) => `<div class="pieceRow" data-i="${i}"><input class="len" style="flex:2" type="number" inputmode="numeric" min="1" value="${esc(p.len)}" aria-label="Length in mm"><input class="qty" style="flex:1" type="number" inputmode="numeric" min="1" value="${esc(p.qty)}" aria-label="How many"><button class="btn small danger" data-rm aria-label="Remove piece" style="width:44px">✕</button></div>`).join('');
+  $('stocks').innerHTML = STOCKS.map(n => `<label><input type="checkbox" value="${n}" ${s.stocks.includes(n) ? 'checked' : ''}>${(n / 1000).toFixed(1)} m</label>`).join('');
+  $('kerf').value = s.kerf; $('price').value = s.price; $('reuse').value = s.reuse;
+}
+function pack(stock, pieces, kerf) {
+  const ps = pieces.slice().sort((a, b) => b - a), bins = [];
+  ps.forEach(len => {
+    const bin = bins.find(b => b.rem >= len + kerf || b.rem === len);
+    if (bin) { bin.items.push(len); bin.rem -= Math.min(bin.rem, len + kerf); }
+    else bins.push({items: [len], rem: Math.max(0, stock - len - kerf)});
+  });
+  const used = ps.reduce((t, x) => t + x, 0);
+  return {stock, bins, metres: bins.length * stock / 1000, waste: 1 - used / (bins.length * stock), used};
+}
+function run() {
+  const pieces = [];
+  s.pieces.forEach(p => { const l = +p.len, q = Math.round(+p.qty); if (l > 0 && q > 0) for (let i = 0; i < q; i++) pieces.push(l); });
+  const kerf = Math.max(0, +s.kerf || 0), price = Math.max(0, +s.price || 0), reuse = Math.max(0, +s.reuse || 0);
+  const stocks = s.stocks.length ? s.stocks : STOCKS;
+  const clear = msg => { $('warn').textContent = msg; ['fBars', 'fCost', 'fWaste', 'fReuse'].forEach(id => $(id).textContent = '–'); $('bars').innerHTML = ''; $('buy').textContent = ''; $('cutH').textContent = 'Cutting plan'; $('cutNote').textContent = ''; };
+  if (!pieces.length) { clear('Add at least one piece with a length and a number to cut.'); return; }
+  const longest = Math.max(...pieces);
+  const ok = stocks.filter(n => n >= longest);
+  if (!ok.length) { clear(`The longest piece (${longest} mm) is longer than every length ticked. Tick a longer length.`); return; }
+  let best;
+  ok.map(n => pack(n, pieces, kerf)).forEach(r => { if (!best || r.metres < best.metres - 1e-9 || (Math.abs(r.metres - best.metres) < 1e-9 && r.bins.length < best.bins.length)) best = r; });
+  $('warn').textContent = '';
+  const offs = best.bins.map(b => Math.round(b.rem)).filter(r => r >= reuse && reuse > 0);
+  const cost = best.metres * price;
+  $('fBars').textContent = best.bins.length; $('fCost').textContent = price ? T.gbp(cost) : '–'; $('fWaste').textContent = Math.round(best.waste * 100) + '%'; $('fReuse').textContent = offs.length;
+  $('cutH').textContent = `Cutting plan: ${best.bins.length} × ${(best.stock / 1000).toFixed(1)} m`;
+  $('cutNote').textContent = `${pieces.length} pieces from ${best.metres.toFixed(1)} m of timber. Numbers on the bars are lengths in mm; the pale end is the offcut.`;
+  $('bars').innerHTML = best.bins.map((b, i) => `<div class="bar"><span>${i + 1}</span><div class="track">${b.items.map(l => `<div class="seg" style="width:${l / best.stock * 100}%">${l / best.stock > .08 ? l : ''}</div>`).join('')}<div class="seg off" style="width:${b.rem / best.stock * 100}%">${b.rem / best.stock > .1 ? Math.round(b.rem) : ''}</div></div></div>`).join('');
+  const sizes = {};
+  s.pieces.forEach(p => { if (+p.len > 0 && +p.qty > 0) sizes[p.len] = (sizes[p.len] || 0) + Math.round(+p.qty); });
+  const offCount = {}; offs.forEach(o => { offCount[o] = (offCount[o] || 0) + 1; });
+  $('buy').textContent = [`Timber: ${best.bins.length} × ${(best.stock / 1000).toFixed(1)} m (${best.metres.toFixed(1)} m)`, price ? `Estimated cost: ${T.gbp(cost)}` : '', '', 'Cut:', ...Object.entries(sizes).sort((a, b) => b[0] - a[0]).map(([l, q]) => `  ${q} × ${l} mm`),
+    offs.length ? '' : '', offs.length ? 'Reusable offcuts:' : '', ...Object.entries(offCount).sort((a, b) => b[0] - a[0]).map(([l, q]) => `  ${q} × ${l} mm`)].filter((x, i, a) => !(x === '' && (i === 0 || a[i - 1] === ''))).join('\n').trim();
+  if (job) {
+    job.cutlist = {inputs: JSON.parse(JSON.stringify(s)), bars: best.bins.length, metres: best.metres, cost: price ? cost : 0, waste: best.waste, pieces: pieces.length, stock: best.stock, buy: $('buy').textContent};
+    T.touch(job);
+  }
+}
+$('pieces').addEventListener('input', e => {
+  const row = e.target.closest('.pieceRow'); if (!row) return; const p = s.pieces[+row.dataset.i];
+  if (e.target.classList.contains('len')) p.len = e.target.value; else p.qty = e.target.value; run();
+});
+$('pieces').addEventListener('click', e => { const row = e.target.closest('.pieceRow'); if (row && e.target.closest('[data-rm]')) { s.pieces.splice(+row.dataset.i, 1); fill(); run(); } });
+$('add').onclick = () => { s.pieces.push({len: '', qty: 1}); fill(); run(); $('pieces').querySelector('.pieceRow:last-child .len').focus(); };
+$('stocks').addEventListener('change', () => { s.stocks = [...$('stocks').querySelectorAll('input:checked')].map(i => +i.value); run(); });
+['kerf', 'price', 'reuse'].forEach(k => $(k).addEventListener('input', () => { s[k] = $(k).value; run(); }));
+$('copy').onclick = async () => {
+  const text = $('buy').textContent;
+  if (T.native) { try { await T.plug('Share').share({title: 'Cutting list', text}); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(text); UI.toast('List copied'); } catch (e) { UI.toast('Copy blocked here'); }
+};
+fill(); run();
+</script>
+</body>
+</html>

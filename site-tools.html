@@ -227,7 +227,7 @@ function dist(h, a, b) { const p = applyH(h, a), q = applyH(h, b); return Math.h
 function updatePhotoText(h) {
   $('pstep').textContent = refPts.length < 4 ? `Tap the reference sheet's ${CORNERS.at(refPts.length)} corner (${refPts.length + 1} of 4)` : pts.length % 2 ? 'Tap the second point' : 'Tap the first point of a new measurement';
   const items = [];
-  if (h) for (let i = 0; i + 1 < pts.length; i += 2) items.push(`<li><span>Measurement ${i / 2 + 1}</span><b>${esc(mmText(dist(h, pts.at(i), pts.at(i + 1))))}</b></li>`);
+  if (h) for (let i = 0; i + 1 < pts.length; i += 2) items.push(`<li data-mm="${Math.round(dist(h, pts.at(i), pts.at(i + 1)))}" data-label="Photo measurement ${i / 2 + 1}"><span>Measurement ${i / 2 + 1}</span><b>${esc(mmText(dist(h, pts.at(i), pts.at(i + 1))))}</b></li>`);
   $('plist').innerHTML = items.join('');
 }
 function loadDemo() {
@@ -323,7 +323,7 @@ function arList() {
   const segs = [];
   for (let i = 1; i < ar.pts.length; i++) segs.push(gap(ar.pts.at(i - 1), ar.pts.at(i)));
   $('arRead').textContent = segs.length ? mmText(segs.at(-1)) : 'Tap to drop a point';
-  $('arList').innerHTML = segs.map((v, i) => `<li><span>Gap ${i + 1}</span><b>${esc(mmText(v))}</b></li>`).join('');
+  $('arList').innerHTML = segs.map((v, i) => `<li data-mm="${Math.round(v)}" data-label="AR gap ${i + 1}"><span>Gap ${i + 1}</span><b>${esc(mmText(v))}</b></li>`).join('');
 }
 async function startAR() {
   const msg = $('arMsg');

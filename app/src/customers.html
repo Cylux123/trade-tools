@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Customers · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><h1>Customers</h1><p>People you work for. Add them once, pick them on any job.</p></header>
+<main>
+<button class="btn main" id="add" type="button" style="display:flex;width:100%;margin-bottom:14px">＋ New customer</button>
+<div id="list"></div>
+<p class="empty" id="empty" hidden>No customers yet.</p>
+</main></div>
+<script src="app.js"></script>
+<script>
+
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+function draw() {
+  const cs = T.data().customers.slice().sort((a, b) => a.name.localeCompare(b.name));
+  $('empty').hidden = cs.length > 0;
+  $('list').innerHTML = cs.map(c => { const n = T.data().jobs.filter(j => j.customerId === c.id).length;
+    return `<a class="card link" href="#" data-id="${esc(c.id)}"><b>${esc(c.name || 'Unnamed')}</b><div class="muted">${[c.phone, c.email, n + (n === 1 ? ' job' : ' jobs')].filter(Boolean).map(esc).join(' · ')}</div></a>`; }).join('');
+}
+function edit(c) {
+  const d = UI.sheet(`<h3>${c ? 'Edit customer' : 'New customer'}</h3>
+<label class="f">Name<input id="cn" type="text" value="${esc(c && c.name)}" autocomplete="off"></label>
+<label class="f">Phone<input id="cp" type="tel" value="${esc(c && c.phone)}" autocomplete="off"></label>
+<label class="f">Email<input id="ce" type="email" value="${esc(c && c.email)}" autocomplete="off"></label>
+<label class="f">Address<input id="ca" type="text" value="${esc(c && c.address)}" autocomplete="off"></label>
+<div class="row"><button class="btn main grow" id="ok" type="button">Save</button>${c ? '<button class="btn danger" id="rm" type="button">Delete</button>' : ''}<button class="btn" id="no" type="button">Cancel</button></div>`);
+  d.querySelector('#no').onclick = () => d.close();
+  d.querySelector('#ok').onclick = () => {
+    const v = {name: d.querySelector('#cn').value.trim(), phone: d.querySelector('#cp').value.trim(), email: d.querySelector('#ce').value.trim(), address: d.querySelector('#ca').value.trim()};
+    if (!v.name) { d.querySelector('#cn').focus(); return; }
+    if (c) { Object.assign(c, v); T.save(); } else T.addCustomer(v);
+    d.close(); draw();
+  };
+  const rm = d.querySelector('#rm');
+  if (rm) rm.onclick = () => {
+    if (!confirm(`Delete ${c.name}? Their jobs stay, without a customer.`)) return;
+    T.data().jobs.forEach(j => { if (j.customerId === c.id) j.customerId = ''; });
+    T.data().customers = T.data().customers.filter(x => x !== c); T.save(); d.close(); draw();
+  };
+}
+$('add').onclick = () => edit(null);
+$('list').addEventListener('click', e => { const a = e.target.closest('a[data-id]'); if (a) { e.preventDefault(); edit(T.customer(a.dataset.id)); } });
+draw();
+if (T.qs('id') && T.customer(T.qs('id'))) edit(T.customer(T.qs('id')));
+
+</script>
+</body>
+</html>

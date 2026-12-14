@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Job · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><h1 id="h">Job</h1><p id="sub"></p></header>
+<main>
+<div class="card">
+<label class="f">Job name<input id="title" type="text" placeholder="e.g. Loft partition wall" autocomplete="off"></label>
+<label class="f">Status<select id="status"></select></label>
+<label class="f">Customer<select id="cust"></select></label>
+<div id="cinfo" class="muted" style="margin:-4px 0 12px"></div>
+<label class="f">Site address<input id="site" type="text" placeholder="Where the work is" autocomplete="off"></label>
+<label class="f" style="margin:0">Notes<textarea id="notes" placeholder="Access, parking, what the customer asked for"></textarea></label>
+</div>
+
+<h2>Measurements</h2>
+<div class="card" id="mCard">
+<div id="mList"></div>
+<div class="row" style="margin-top:10px"><input id="mLabel" type="text" placeholder="Name, e.g. Wall length" style="flex:2;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px">
+<input id="mMm" type="number" inputmode="decimal" placeholder="mm" style="flex:1;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px">
+<button class="btn main" id="mAdd" type="button">Add</button></div>
+<div class="row" style="margin-top:10px"><a class="btn small" id="toLevel" data-tool href="site-tools.html#level">Spirit level</a><a class="btn small" id="toAr" data-tool href="site-tools.html#ar">AR tape</a><a class="btn small" id="toPhoto" data-tool href="site-tools.html">Photo measure</a></div>
+</div>
+
+<h2>Stud wall</h2>
+<div class="card" id="planCard"></div>
+
+<h2>Cutting list</h2>
+<div class="card" id="cutCard"></div>
+
+<h2>Quotes</h2>
+<div id="quotes"></div>
+
+<div class="row" style="margin:18px 0 8px"><button class="btn" id="dup" type="button">Duplicate job</button><button class="btn danger" id="del" type="button">Delete job</button></div>
+</main></div>
+<script src="app.js"></script>
+<script>
+
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+let job = T.qs('new') ? null : T.job(T.qs('id'));
+if (!job && !T.qs('new')) { location.replace('jobs.html'); }
+const ensure = () => job || (job = T.addJob({title: $('title').value.trim(), status: $('status').value, site: $('site').value.trim(), notes: $('notes').value, customerId: $('cust').value === 'new' ? '' : $('cust').value}));
+$('status').innerHTML = T.STATUSES.map(s => `<option>${s}</option>`).join('');
+
+function custOptions() {
+  $('cust').innerHTML = '<option value="">No customer yet</option>' + T.data().customers.map(c => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed')}</option>`).join('') + '<option value="new">＋ New customer…</option>';
+  $('cust').value = job ? job.customerId : '';
+  const c = job && T.customer(job.customerId);
+  $('cinfo').innerHTML = c ? [c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`, c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`, `<a href="customers.html?id=${encodeURIComponent(c.id)}">Edit customer</a>`].filter(Boolean).join(' · ') : '';
+}
+function head() { $('h').textContent = job ? T.jobTitle(job) : 'New job'; $('sub').textContent = job ? 'Created ' + T.day(job.created) + (T.customerName(job.customerId) ? ' · ' + T.customerName(job.customerId) : '') : 'Give it a name and a customer to start.'; }
+
+function fillForm() {
+  $('title').value = job ? job.title : ''; $('status').value = job ? job.status : 'Enquiry';
+  $('site').value = job ? job.site : ''; $('notes').value = job ? job.notes : '';
+  custOptions(); head();
+}
+function persist() {
+  if (!job && !$('title').value.trim() && $('cust').value === '' && !$('site').value.trim() && !$('notes').value.trim()) return;
+  ensure();
+  job.title = $('title').value.trim(); job.status = $('status').value; job.site = $('site').value.trim(); job.notes = $('notes').value;
+  T.touch(job); head();
+}
+['title', 'site', 'notes'].forEach(id => $(id).addEventListener('input', persist));
+$('status').addEventListener('change', persist);
+$('cust').addEventListener('change', () => {
+  if ($('cust').value === 'new') {
+    const d = UI.sheet(`<h3>New customer</h3>
+<label class="f">Name<input id="cn" type="text" autocomplete="off"></label>
+<label class="f">Phone<input id="cp" type="tel" autocomplete="off"></label>
+<label class="f">Email<input id="ce" type="email" autocomplete="off"></label>
+<label class="f">Address<input id="ca" type="text" autocomplete="off"></label>
+<div class="row"><button class="btn main grow" id="cok" type="button">Add customer</button><button class="btn" id="cno" type="button">Cancel</button></div>`);
+    d.querySelector('#cno').onclick = () => d.close();
+    d.addEventListener('close', () => { if (!d.added) { $('cust').value = job ? job.customerId : ''; } });
+    d.querySelector('#cok').onclick = () => {
+      const name = d.querySelector('#cn').value.trim();
+      if (!name) { d.querySelector('#cn').focus(); return; }
+      const c = T.addCustomer({name, phone: d.querySelector('#cp').value.trim(), email: d.querySelector('#ce').value.trim(), address: d.querySelector('#ca').value.trim()});
+      d.added = true; d.close();
+      ensure(); job.customerId = c.id; if (!$('site').value.trim() && c.address) { job.site = c.address; $('site').value = c.address; }
+      T.touch(job); custOptions(); head();
+    };
+  } else { ensure(); job.customerId = $('cust').value; T.touch(job); custOptions(); head(); }
+});
+
+/* measurements */
+const flag = m => m.type === 'photo' || m.type === 'ar' ? 'Camera estimate, check on site' : m.type === 'level' ? 'Phone sensor reading' : 'Entered by hand';
+function drawM() {
+  const ms = job ? job.measures : [];
+  $('mList').innerHTML = ms.length ? ms.map(m => `<div class="mrow" data-id="${esc(m.id)}"><div class="grow"><b>${esc(m.label)} <span style="font-weight:600">${esc(m.text)}</span></b><span class="muted">${esc(flag(m))} · ${esc(T.short(m.at))}</span>
+${m.mm ? `<div class="row" style="margin-top:6px"><button class="btn small" data-use="L">Use as wall length</button><button class="btn small" data-use="H">Use as wall height</button></div>` : ''}</div>
+<button class="btn small" data-edit aria-label="Rename ${esc(m.label)}">Edit</button><button class="btn small danger" data-rm aria-label="Delete ${esc(m.label)}">✕</button></div>`).join('') : '<p class="empty" style="margin:0">No measurements yet. Add one below, or measure with a tool and tap <b>Save to job</b>.</p>';
+}
+$('mAdd').addEventListener('click', () => {
+  const mm = parseFloat($('mMm').value), label = $('mLabel').value.trim() || 'Measurement';
+  if (!(mm > 0)) { $('mMm').focus(); return; }
+  ensure(); T.addMeasure(job, {label, type: 'manual', mm: Math.round(mm), text: Math.round(mm).toLocaleString('en-GB') + ' mm', certain: true});
+  $('mLabel').value = ''; $('mMm').value = ''; head(); drawM();
+});
+$('mList').addEventListener('click', e => {
+  const row = e.target.closest('.mrow'); if (!row) return;
+  const m = job.measures.find(x => x.id === row.dataset.id); if (!m) return;
+  if (e.target.closest('[data-rm]')) { job.measures = job.measures.filter(x => x !== m); T.touch(job); drawM(); }
+  else if (e.target.closest('[data-edit]')) {
+    const d = UI.sheet(`<h3>Edit measurement</h3><label class="f">Name<input id="en" type="text" value="${esc(m.label)}"></label>${m.type === 'manual' ? `<label class="f">Length in mm<input id="em" type="number" inputmode="decimal" value="${esc(m.mm)}"></label>` : ''}<div class="row"><button class="btn main grow" id="eok" type="button">Save</button><button class="btn" id="eno" type="button">Cancel</button></div>`);
+    d.querySelector('#eno').onclick = () => d.close();
+    d.querySelector('#eok').onclick = () => {
+      m.label = d.querySelector('#en').value.trim() || m.label;
+      const em = d.querySelector('#em'); if (em && +em.value > 0) { m.mm = Math.round(+em.value); m.text = m.mm.toLocaleString('en-GB') + ' mm'; }
+      T.touch(job); d.close(); drawM();
+    };
+  } else if (e.target.closest('[data-use]')) {
+    const k = e.target.closest('[data-use]').dataset.use;
+    job.plan = Object.assign({}, job.plan || {}, {[k]: m.mm}); T.touch(job);
+    UI.toast(`Wall ${k === 'L' ? 'length' : 'height'} set to ${m.mm.toLocaleString('en-GB')} mm in the stud wall planner`);
+  }
+});
+
+/* stud wall */
+function drawPlan() {
+  const p = job && job.planSummary;
+  $('planCard').innerHTML = p ? `<div class="row between"><b>${p.L.toLocaleString('en-GB')} × ${p.H.toLocaleString('en-GB')} mm</b><b>${T.gbp(p.total)}</b></div>
+<p class="muted">${p.studs} studs, ${p.openings} opening${p.openings === 1 ? '' : 's'}, ${p.metres.toFixed(1)} m of timber${p.vatOn ? ', VAT included' : ', no VAT added'}.</p>
+<div class="row"><a class="btn small main" href="stud-wall-planner.html" data-tool>Open planner</a><button class="btn small" id="ord" type="button">Merchant order</button><button class="btn small" id="mkq" type="button">Create quote</button></div>`
+  : `<p class="muted">No wall yet. ${job && job.measures.some(m => m.mm) ? 'Your measurements are ready to use as the wall size.' : ''}</p><a class="btn main" href="stud-wall-planner.html" data-tool>Plan the wall</a>`;
+}
+$('planCard').addEventListener('click', async e => {
+  if (e.target.id === 'ord') {
+    const text = job.planSummary.order + (job.cutlist ? '' : '');
+    if (T.native) { try { await T.plug('Share').share({title: 'Merchant order', text}); } catch (err) {} }
+    else { try { await navigator.clipboard.writeText(text); UI.toast('Order copied'); } catch (err) { UI.toast('Copy blocked here'); } }
+  }
+  if (e.target.id === 'mkq') { const q = T.makeQuote(job); location.href = 'quote.html?id=' + encodeURIComponent(q.id); }
+});
+
+/* cutting list */
+function drawCut() {
+  const c = job && job.cutlist;
+  $('cutCard').innerHTML = c ? `<div class="row between"><b>${c.bars} length${c.bars === 1 ? '' : 's'}, ${c.metres.toFixed(1)} m</b><b>${c.cost ? T.gbp(c.cost) : ''}</b></div><p class="muted">${c.pieces} pieces, ${Math.round(c.waste * 100)}% waste.</p><a class="btn small main" href="cutlist.html" data-tool>Open cutting list</a>`
+  : `<p class="muted">Work out the fewest lengths of timber to buy${job && job.planSummary ? ', starting from your stud wall' : ''}.</p><a class="btn" href="cutlist.html" data-tool>Open cutting list</a>`;
+}
+
+/* quotes */
+function drawQuotes() {
+  const qs = job ? T.data().quotes.filter(q => q.jobId === job.id) : [];
+  $('quotes').innerHTML = qs.map(q => `<a class="card link" href="quote.html?id=${encodeURIComponent(q.id)}"><div class="row between"><b>${esc(q.number)}</b><span class="pill ${q.status === 'Accepted' ? 'ok' : q.status === 'Declined' ? 'grey' : ''}">${esc(q.status)}</span></div><div class="muted">${T.gbp(q.total)} · expires ${T.day(q.expires)}</div></a>`).join('') || '<p class="empty">No quotes yet. Plan the wall, then tap <b>Create quote</b>.</p>';
+}
+
+/* open a tool inside this job (creating the job first if it is still new) */
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-tool]'); if (!a) return;
+  e.preventDefault(); ensure();
+  const u = new URL(a.getAttribute('href'), location.href); u.searchParams.set('job', job.id); location.href = u.href;
+});
+$('dup').addEventListener('click', () => { if (!job) return; const c = T.duplicateJob(job.id); location.href = 'job.html?id=' + encodeURIComponent(c.id); });
+$('del').addEventListener('click', () => {
+  if (!job) { location.href = 'jobs.html'; return; }
+  if (confirm(`Delete “${T.jobTitle(job)}” and its quotes? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
+});
+function all() { fillForm(); drawM(); drawPlan(); drawCut(); drawQuotes(); }
+all();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
+
+</script>
+</body>
+</html>

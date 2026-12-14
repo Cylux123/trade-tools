@@ -28,3 +28,52 @@ nav.tabbar a svg{width:26px;height:26px}
 nav.tabbar a[aria-current=page]{color:var(--red,#c63b22)}
 nav.tabbar a[aria-current=page] svg{stroke-width:2.6}
 @media (min-width:700px){nav.tabbar{left:50%;right:auto;width:520px;transform:translateX(-50%);border-radius:18px 18px 0 0;border:1px solid var(--rule,var(--line,#e6dccb));border-bottom:0}}
+
+/* ---------- shared look for the app's own screens ---------- */
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ef,#161411);--ink:light-dark(#1c1915,#f3ece0);--soft:light-dark(#6b6257,#b3a897);--ply:light-dark(#e8cf9f,#3a2f1f);--card:light-dark(#fff,#211d18);--rule:light-dark(#e6dccb,#3a332a);--red:light-dark(#c63b22,#ff7a5c);--tint:light-dark(#fbeee0,#2a211a);--ok:light-dark(#2f7d32,#7ccf80)}
+body.tt{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif}
+body.tt *{box-sizing:border-box;min-width:0}
+body.tt .shell{max-width:620px;margin:0 auto}
+body.tt header.app{padding:calc(env(safe-area-inset-top) + 22px) 20px 20px;border-radius:0 0 26px 26px}
+body.tt h1{font-size:30px;line-height:1.05;margin:0 0 4px}
+body.tt header.app p{margin:0;opacity:.8;font-size:15px}
+body.tt main{padding:18px 16px 8px}
+body.tt h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:22px 4px 10px}
+body.tt p{margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card.link{display:block;color:var(--ink);text-decoration:none}
+.card b{font-weight:700}
+.muted{color:var(--soft);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+.grow{flex:1}
+body.tt label.f{display:block;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--soft)}
+body.tt label.f>input,body.tt label.f>select,body.tt label.f>textarea{display:block;width:100%;margin-top:4px;min-height:46px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:400}
+body.tt textarea{min-height:90px;resize:vertical}
+body.tt .btn{min-height:48px;padding:8px 18px;border-radius:12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:600 16px Archivo,system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+body.tt .btn.main{background:var(--red);border-color:var(--red);color:#fff}
+body.tt .btn.danger{color:var(--red)}
+body.tt .btn.small{min-height:38px;padding:4px 12px;font-size:14px;border-radius:10px}
+body.tt .btn[disabled]{opacity:.45;cursor:not-allowed}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--tint);color:var(--red);font-size:12.5px;font-weight:700;white-space:nowrap}
+.pill.ok{background:light-dark(#e3f2e4,#1d2c1e);color:var(--ok)}
+.pill.grey{background:var(--rule);color:var(--soft)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:12px 14px}
+.stat b{display:block;font-size:24px;line-height:1.15}
+.stat span{color:var(--soft);font-size:13.5px}
+.mrow{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
+.mrow:first-child{border-top:0}
+.mrow .grow b{display:block}
+.empty{padding:16px;border:1.5px dashed var(--rule);border-radius:14px;color:var(--soft);font-size:15px;margin:0 0 12px}
+dialog.sheet{border:0;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);width:100%;max-width:620px;margin:auto auto 0;font:16px Archivo,system-ui,sans-serif}
+dialog.sheet::backdrop{background:rgba(20,14,6,.5)}
+dialog.sheet h3{margin:0 0 12px;font-size:20px}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:99;max-width:86vw}
+.jobbar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px;padding:10px 14px;background:var(--tint);border:1px solid var(--rule);border-radius:14px;font-size:15px}
+.jobbar a{color:var(--red);font-weight:700;text-decoration:none}
+@media print{
+  nav.tabbar,.noprint,.apphome,header.app,.toast{display:none!important}
+  body,body.tt{background:#fff!important;color:#000!important;padding:0!important}
+  .doc{border:0!important;box-shadow:none!important}
+}

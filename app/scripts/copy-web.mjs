@@ -22,14 +22,19 @@ writeFileSync(join(www, 'fonts.css'), fontsCss);
 const fix = html => html
   .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, '')
   .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">')
-  .replace('</head>', '<link rel="stylesheet" href="fonts.css">\n<link rel="stylesheet" href="app.css">\n</head>')
+  .replace('</head>', '<link rel="stylesheet" href="fonts.css">\n<link rel="stylesheet" href="app.css">\n<script src="store.js"></script>\n</head>')
   .replace('</body>', '<script src="app.js"></script>\n</body>');
 
 for (const p of ['stud-wall-planner.html', 'site-tools.html']) {
   writeFileSync(join(www, p), fix(readFileSync(join(site, p), 'utf8')));
 }
 const shell = html => html.replace('</head>', '<link rel="stylesheet" href="app.css">\n</head>');
-writeFileSync(join(www, 'index.html'), shell(readFileSync(join(app, 'src/home.html'), 'utf8')));
-writeFileSync(join(www, 'jobs.html'), shell(readFileSync(join(app, 'src/jobs.html'), 'utf8')));
-for (const f of ['app.js', 'app.css']) copyFileSync(join(app, 'src', f), join(www, f));
+// App screens that are written for the app are copied as they are.
+for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'cutlist']) {
+  const src = f === 'index' ? 'home.html' : f + '.html';
+  let html = readFileSync(join(app, 'src', src), 'utf8');
+  if (f === 'index') html = shell(html);
+  writeFileSync(join(www, f + '.html'), html);
+}
+for (const f of ['app.js', 'app.css', 'store.js']) copyFileSync(join(app, 'src', f), join(www, f));
 console.log('www built');

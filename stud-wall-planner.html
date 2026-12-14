@@ -193,9 +193,9 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>
 const m = mm => (mm / 1000).toFixed(1) + ' m';
 
 let s;
-try { s = Object.assign(structuredClone(EX), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { s = structuredClone(EX); }
+try { s = Object.assign(structuredClone(EX), JSON.parse((window.SWP_IO ? window.SWP_IO.get() : localStorage.getItem(KEY)) || '{}')); } catch (e) { s = structuredClone(EX); }
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+function save() { try { if (window.SWP_IO) window.SWP_IO.set(JSON.stringify(s)); else localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 
 function fill() {
   FIELDS.forEach(k => { $(k).value = s[k]; });
@@ -360,6 +360,8 @@ function render() {
     `Materials: ${gbp(r.matM)}`, `Labour: ${gbp(r.lab)}`, ...(s.vat ? [`VAT at 20%: ${gbp(r.vat)}`] : []), `Total: ${gbp(r.total)}`, '',
     'Price valid for 30 days. Materials priced at today\'s merchant rates.'
   ].join('\n');
+  window.__plan = {s, r, mk, order: lines.join('\n')};
+  document.dispatchEvent(new CustomEvent('plan'));
 }
 
 function copy(text, msg) {

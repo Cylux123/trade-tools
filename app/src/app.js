@@ -1,127 +1,202 @@
-/* Trade Tools app shell.
-   Runs on every screen: tab bar, back link, saved jobs.
-   iPhone-only features (share sheet, PDF, AR, buzz) switch on inside the app. */
+/* Trade Tools app shell: tab bar, shared pop-ups, and the links between the tools and your jobs.
+   Needs store.js loaded first. iPhone-only features switch on inside the app. */
 (() => {
-  const C = window.Capacitor;
-  const native = !!(C && C.isNativePlatform && C.isNativePlatform());
+  const T = window.TT, C = window.Capacitor, native = T.native;
   const cache = {};
   const plug = n => native ? (cache[n] || (cache[n] = C.registerPlugin(n))) : null;
   const $ = id => document.getElementById(id);
+  const esc = T.esc;
   const page = location.pathname.split('/').pop() || 'index.html';
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const jobId = T.qs('job');
   const buzz = (style = 'MEDIUM') => native && plug('Haptics').impact({style}).catch(() => {});
-  const when = t => new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+  T.buzz = buzz; T.plug = plug;
 
-  /* ---------- saved jobs (phone storage in the app, browser storage on a computer) ---------- */
-  async function getJobs() {
-    try {
-      const raw = native ? (await plug('Preferences').get({key: 'jobs'})).value : localStorage.getItem('tt-jobs');
-      return JSON.parse(raw || '[]');
-    } catch (e) { return []; }
-  }
-  async function setJobs(jobs) {
-    const v = JSON.stringify(jobs);
-    try { native ? await plug('Preferences').set({key: 'jobs', value: v}) : localStorage.setItem('tt-jobs', v); } catch (e) {}
-  }
-  function openJob(j) {
-    try { localStorage.setItem('swp-v1', JSON.stringify(j.state)); } catch (e) {}
-    location.href = 'stud-wall-planner.html';
-  }
-  const jobLine = j => {
-    const s = j.state || {};
-    const size = s.L && s.H ? `${(+s.L).toLocaleString('en-GB')} × ${(+s.H).toLocaleString('en-GB')} mm` : '';
-    return [size, 'saved ' + when(j.saved)].filter(Boolean).join(' · ');
+  /* ---------- pop-ups ---------- */
+  let toastTimer;
+  const UI = window.TTUI = {
+    toast(msg) {
+      document.querySelectorAll('.toast').forEach(n => n.remove());
+      const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+      document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
+    },
+    sheet(html) {
+      const d = document.createElement('dialog'); d.className = 'sheet'; d.innerHTML = html;
+      d.addEventListener('close', () => d.remove());
+      d.addEventListener('click', e => { if (e.target === d) d.close(); });
+      document.body.appendChild(d); d.showModal(); return d;
+    },
+    /* Ask which job to use (or start a new one). cb(job) runs on confirm. */
+    pickJob({title = 'Save to a job', ok = 'Save'} = {}, cb) {
+      const jobs = T.data().jobs.slice().sort((a, b) => b.updated - a.updated);
+      const d = UI.sheet(`<h3>${esc(title)}</h3>
+<label class="f">Job<select id="pjSel">${jobs.map(j => `<option value="${esc(j.id)}">${esc(T.jobTitle(j))}</option>`).join('')}<option value="new">＋ New job</option></select></label>
+<label class="f" id="pjNewL" hidden>New job name<input id="pjNew" type="text" placeholder="e.g. Loft partition, 14 High St"></label>
+<div class="row"><button class="btn main grow" id="pjOk" type="button">${esc(ok)}</button><button class="btn" id="pjNo" type="button">Cancel</button></div>`);
+      const sel = d.querySelector('#pjSel'), nl = d.querySelector('#pjNewL');
+      const sync = () => { nl.hidden = sel.value !== 'new'; };
+      if (!jobs.length) sel.value = 'new';
+      sel.addEventListener('change', sync); sync();
+      d.querySelector('#pjNo').onclick = () => d.close();
+      d.querySelector('#pjOk').onclick = () => {
+        let job;
+        if (sel.value === 'new') {
+          const name = d.querySelector('#pjNew').value.trim();
+          if (!name) { d.querySelector('#pjNew').focus(); return; }
+          job = T.addJob({title: name});
+        } else job = T.job(sel.value);
+        d.close(); if (job) cb(job);
+      };
+    }
   };
 
-  /* ---------- tab bar on every screen ---------- */
+  /* ---------- tab bar ---------- */
   const icons = {
     home: '<path d="M4 13 16 4l12 9v14H19v-8h-6v8H4z"/>',
     tools: '<rect x="3" y="12" width="26" height="9" rx="2.5"/><path d="M9 12v4M14 12v5M19 12v4M24 12v5"/>',
-    jobs: '<path d="M4 9h9l3 3.5h12V26H4z"/>'
+    jobs: '<path d="M4 9h9l3 3.5h12V26H4z"/>',
+    business: '<rect x="5" y="6" width="22" height="21" rx="2.5"/><path d="M10 12h12M10 17h12M10 22h7"/>',
+    profile: '<circle cx="16" cy="11" r="5"/><path d="M5 27c1-6 5-9 11-9s10 3 11 9"/>'
   };
-  const tabs = [['index.html', 'Home', 'home'], ['site-tools.html', 'Tools', 'tools'], ['jobs.html', 'Jobs', 'jobs']];
-  const current = page === 'stud-wall-planner.html' ? 'jobs.html' : page;
+  const tabs = [['index.html', 'Home', 'home'], ['tools.html', 'Tools', 'tools'], ['jobs.html', 'Jobs', 'jobs'], ['business.html', 'Business', 'business'], ['profile.html', 'Profile', 'profile']];
+  const group = {
+    'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html',
+    'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
+    'quote.html': 'business.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
+  };
+  const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
-  nav.className = 'tabbar';
-  nav.setAttribute('aria-label', 'Main');
+  nav.className = 'tabbar'; nav.setAttribute('aria-label', 'Main');
   nav.innerHTML = tabs.map(([href, label, ic]) =>
-    `<a href="${href}"${href === current ? ' aria-current="page"' : ''}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">${icons[ic]}</svg>${label}</a>`).join('');
+    `<a href="${href}"${href === here ? ' aria-current="page"' : ''}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">${icons[ic]}</svg>${label}</a>`).join('');
   document.body.appendChild(nav);
 
-  /* back link on tool screens */
-  if (page === 'stud-wall-planner.html' || page === 'site-tools.html') {
+  /* ---------- the tool pages: back link and the job they belong to ---------- */
+  const toolPage = ['stud-wall-planner.html', 'site-tools.html'].includes(page);
+  const job = jobId ? T.job(jobId) : null;
+  const qj = id => id ? '?job=' + encodeURIComponent(id) : '';
+  if (toolPage) {
     const top = document.querySelector('header .wrap');
     if (top) {
       const a = document.createElement('a');
-      a.href = 'index.html'; a.className = 'apphome'; a.innerHTML = '‹ Home';
+      a.className = 'apphome';
+      a.href = job ? 'job.html?id=' + encodeURIComponent(job.id) : 'tools.html';
+      a.innerHTML = job ? '‹ Back to job' : '‹ Tools';
       top.prepend(a);
     }
   }
 
-  /* ---------- Home ---------- */
-  if (page === 'index.html') {
-    const h = new Date().getHours();
-    $('hello').textContent = (h < 12 ? 'Morning.' : h < 18 ? 'Afternoon.' : 'Evening.') + ' Measure it, price it, send it.';
-    getJobs().then(jobs => {
-      if (!jobs.length) return;
-      $('jobs').innerHTML = jobs.slice(0, 3).map(j => `<a href="#" data-id="${esc(j.id)}"><span>${esc(j.name)}</span><small>${esc(when(j.saved))}</small></a>`).join('');
-      $('jobs').addEventListener('click', e => {
-        const a = e.target.closest('a[data-id]'); if (!a) return;
-        e.preventDefault();
-        const j = jobs.find(x => x.id === a.dataset.id); if (j) openJob(j);
-      });
-    });
+  /* ---------- link a measurement or calculation to a job ---------- */
+  const mmText = v => v >= 1000 ? `${Math.round(v).toLocaleString('en-GB')} mm (${(v / 1000).toFixed(2)} m)` : `${Math.round(v)} mm`;
+  T.addMeasure = (target, m) => {
+    target.measures.unshift(Object.assign({id: T.uid(), at: Date.now(), certain: false}, m));
+    T.touch(target); buzz('LIGHT');
+    UI.toast(`Saved to “${T.jobTitle(target)}”`);
+  };
+  function saveMeasure(m) {
+    if (job) T.addMeasure(job, m);
+    else UI.pickJob({title: 'Save measurement to a job'}, j => T.addMeasure(j, m));
   }
 
-  /* ---------- Jobs ---------- */
-  if (page === 'jobs.html') {
-    const draw = jobs => {
-      $('empty').hidden = jobs.length > 0;
-      $('list').innerHTML = jobs.map(j => `<li><a href="#" data-open="${esc(j.id)}"><b>${esc(j.name)}</b><span>${esc(jobLine(j))}</span></a><button type="button" data-del="${esc(j.id)}" aria-label="Delete ${esc(j.name)}">Delete</button></li>`).join('');
+  if (page === 'site-tools.html') {
+    const decorate = ul => {
+      if (!ul) return;
+      ul.querySelectorAll('li[data-mm]').forEach(li => {
+        if (li.querySelector('.tt-sv')) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn small tt-sv'; b.textContent = 'Save to job';
+        li.appendChild(b);
+      });
     };
-    getJobs().then(jobs => {
-      draw(jobs);
-      $('list').addEventListener('click', async e => {
-        const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
-        if (o) { e.preventDefault(); const j = jobs.find(x => x.id === o.dataset.open); if (j) openJob(j); }
-        if (d) {
-          const j = jobs.find(x => x.id === d.dataset.del);
-          if (j && confirm(`Delete “${j.name}”? This can't be undone.`)) {
-            jobs = jobs.filter(x => x !== j); await setJobs(jobs); draw(jobs); buzz('LIGHT');
-          }
-        }
+    ['plist', 'arList'].forEach(id => {
+      const ul = $(id); if (!ul) return;
+      new MutationObserver(() => decorate(ul)).observe(ul, {childList: true});
+      decorate(ul);
+      ul.addEventListener('click', e => {
+        const b = e.target.closest('.tt-sv'); if (!b) return;
+        const li = b.closest('li');
+        const mm = +li.dataset.mm;
+        saveMeasure({label: li.dataset.label || 'Measurement', type: id === 'plist' ? 'photo' : 'ar', mm, text: mmText(mm)});
       });
     });
-    $('newJob').addEventListener('click', () => { try { localStorage.removeItem('swp-v1'); } catch (e) {} });
+    const lz = $('lzero');
+    if (lz) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = 'Save reading to job';
+      lz.parentElement.appendChild(b);
+      b.addEventListener('click', () => {
+        const ang = $('lang').textContent, note = $('lmm').textContent;
+        if (!/°/.test(ang) || /Waiting|No motion|refused|would not/.test(note)) { UI.toast('Start the level first.'); return; }
+        saveMeasure({label: `Level (${$('lmode').value === 'flat' ? 'flat' : 'on edge'})`, type: 'level', text: `${ang} · ${note}`});
+      });
+    }
   }
 
-  /* ---------- Planner: save job everywhere; share sheet and PDF in the app ---------- */
+  /* ---------- stud wall planner ---------- */
   if (page === 'stud-wall-planner.html') {
-    const row = $('copyQuote') && $('copyQuote').parentElement;
-    if (row) {
-      const save = document.createElement('button');
-      save.type = 'button'; save.className = 'btn'; save.textContent = 'Save job';
-      row.insertBefore(save, $('quoteMsg'));
-      save.addEventListener('click', async () => {
-        let state = {};
-        try { state = JSON.parse(localStorage.getItem('swp-v1') || '{}'); } catch (e) {}
-        const name = [state.client, state.job].filter(Boolean).join(' – ') || 'Untitled job';
-        const jobs = await getJobs();
-        const same = jobs.find(j => j.name === name);
-        if (same) { same.state = state; same.saved = Date.now(); }
-        else jobs.unshift({id: String(Date.now()), name, saved: Date.now(), state});
-        jobs.sort((a, b) => b.saved - a.saved);
-        await setJobs(jobs.slice(0, 50));
-        buzz('LIGHT');
-        $('quoteMsg').textContent = `Saved as “${name}”. It's in Jobs.`;
+    const form = $('form');
+    const bar = document.createElement('div');
+    bar.className = 'jobbar';
+    form.parentElement.insertBefore(bar, form);
+    if (job) bar.innerHTML = `<span>Saving into <b>${esc(T.jobTitle(job))}</b></span><a href="job.html?id=${encodeURIComponent(job.id)}">Open job</a>`;
+    else {
+      bar.innerHTML = '<span>Not attached to a job yet.</span><a href="#" id="attach">Attach to a job</a>';
+      $('attach').addEventListener('click', e => {
+        e.preventDefault();
+        UI.pickJob({title: 'Attach this wall to a job', ok: 'Attach'}, j => {
+          try { j.plan = JSON.parse(localStorage.getItem('swp-v1') || '{}'); } catch (err) {}
+          T.touch(j); location.href = 'stud-wall-planner.html' + qj(j.id);
+        });
       });
     }
 
+    /* every time the plan recalculates, keep a summary in the job for the quote and the order */
+    document.addEventListener('plan', () => {
+      if (!job || !window.__plan) return;
+      const {s, r, mk, order} = window.__plan, b = r.best;
+      const items = [{d: `Timber ${s.timber}, ${b.metres.toFixed(1)} m`, amt: r.cT * mk}];
+      if (r.sheets) items.push({d: `Plasterboard ${s.sheet.replace('x', ' × ')}, ${r.sheets} sheets`, amt: r.cB * mk});
+      if (r.boxes) items.push({d: 'Screws and fixings', amt: r.cS * mk});
+      items.push({d: `Labour, ${+s.days || 0} days`, amt: r.lab});
+      const count = {};
+      b.bins.forEach(bin => bin.items.forEach(p => { count[p.len] = (count[p.len] || 0) + 1; }));
+      job.planSummary = {
+        L: r.L, H: r.H, openings: r.ops.length, studs: r.studs, items, sub: r.sub, vat: r.vat, vatOn: !!s.vat, total: r.total,
+        order, stock: b.stock, metres: b.metres, price: +s.ppm || 0,
+        pieces: Object.entries(count).map(([len, qty]) => ({len: +len, qty})).sort((x, y) => y.len - x.len),
+        at: Date.now()
+      };
+      job.updated = Date.now(); T.save();
+      const q = $('mkQuote'); if (q) q.disabled = false;
+      const n = $('quoteMsg2'); if (n) n.textContent = '';
+    });
+
+    const row = $('copyQuote') && $('copyQuote').parentElement;
+    if (row) {
+      const mk = document.createElement('button');
+      mk.type = 'button'; mk.id = 'mkQuote'; mk.className = 'btn main'; mk.textContent = 'Create quote for this job';
+      row.insertBefore(mk, row.firstChild);
+      const msg = document.createElement('p'); msg.className = 'msg'; msg.id = 'quoteMsg2';
+      row.parentElement.insertBefore(msg, row.nextSibling);
+      mk.addEventListener('click', () => {
+        const go = j => {
+          if (!j.planSummary) { msg.textContent = 'Fill in the wall first.'; return; }
+          const q = T.makeQuote(j);
+          location.href = 'quote.html?id=' + encodeURIComponent(q.id);
+        };
+        if (job) go(job);
+        else UI.pickJob({title: 'Create the quote in which job?', ok: 'Create quote'}, j => {
+          try { j.plan = JSON.parse(localStorage.getItem('swp-v1') || '{}'); } catch (err) {}
+          T.touch(j); location.href = 'stud-wall-planner.html' + qj(j.id) + '#makequote';
+        });
+      });
+      if (location.hash === '#makequote' && job) setTimeout(() => mk.click(), 400);
+    }
+
     if (native) {
-      const Share = plug('Share'), QuotePDF = plug('QuotePDF');
-      const shareText = async (text, title, msg) => {
-        try { await Share.share({title, text}); $(msg).textContent = ''; }
-        catch (e) { if (!/cancel/i.test(String(e && e.message))) $(msg).textContent = 'Could not open sharing.'; }
+      const Share = plug('Share');
+      const shareText = async (text, title, m) => {
+        try { await Share.share({title, text}); $(m).textContent = ''; }
+        catch (e) { if (!/cancel/i.test(String(e && e.message))) $(m).textContent = 'Could not open sharing.'; }
       };
       document.addEventListener('click', e => {
         const b = e.target.closest('#copyOrder, #copyQuote'); if (!b) return;
@@ -131,32 +206,15 @@
       }, true);
       $('copyOrder').textContent = 'Send order';
       $('copyQuote').textContent = 'Send quote text';
-      if (row) {
-        const pdf = document.createElement('button');
-        pdf.type = 'button'; pdf.className = 'btn main'; pdf.textContent = 'Send quote as PDF';
-        row.insertBefore(pdf, row.firstChild);
-        pdf.addEventListener('click', async () => {
-          const text = window.__quote || '';
-          if (!text) return;
-          const client = ($('client') && $('client').value.trim()) || 'client';
-          const html = `<html><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:12pt;color:#1c1915">
-<h1 style="font-size:22pt;margin:0 0 4pt">Quote</h1>
-<p style="color:#6b6257;margin:0 0 16pt">${esc(new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}))}</p>
-<div style="white-space:pre-wrap;line-height:1.45">${esc(text)}</div>
-</body></html>`;
-          try { await QuotePDF.share({html, filename: `Quote - ${client.replace(/[^\w .-]/g, '')}.pdf`}); }
-          catch (e) { $('quoteMsg').textContent = 'Could not make the PDF.'; }
-        });
-      }
     }
   }
 
-  /* ---------- Site tools: Apple AR tape measure and buzz when level (app only) ---------- */
+  /* ---------- the Apple AR tape measure and the buzz when level (iPhone app only) ---------- */
   if (page === 'site-tools.html' && native) {
     const ARMeasure = plug('ARMeasure'), msg = $('arMsg');
     ARMeasure.isAvailable().then(r => {
       if (msg) msg.textContent = r.available
-        ? 'Point the camera at the wall or floor, line up the dot and tap + to drop each point. Check critical sizes with a tape.'
+        ? 'Point the camera at the wall or floor, line up the dot and tap + to drop each point. AR readings are estimates: check critical sizes with a tape.'
         : 'This iPhone has no AR support. Use Photo measure instead.';
     }).catch(() => {});
     document.addEventListener('click', async e => {
@@ -165,8 +223,7 @@
       try {
         const r = await ARMeasure.start();
         const segs = r.segments || [];
-        const mm = v => `${Math.round(v).toLocaleString('en-GB')} mm`;
-        $('arList').innerHTML = segs.map((v, i) => `<li><span>Gap ${i + 1}</span><b>${esc(mm(v))}</b></li>`).join('');
+        $('arList').innerHTML = segs.map((v, i) => `<li data-mm="${Math.round(v)}" data-label="AR gap ${i + 1}"><span>Gap ${i + 1}</span><b>${esc(mmText(v))}</b></li>`).join('');
         if (segs.length) buzz('LIGHT');
       } catch (err) { if (msg) msg.textContent = 'AR could not start: ' + (err && err.message || 'unknown error'); }
     }, true);
@@ -180,4 +237,30 @@
       }).observe(read, {attributes: true, attributeFilter: ['class']});
     }
   }
+
+  /* ---------- quotes (used by the planner and the quote page) ---------- */
+  const p2 = n => Math.round((+n || 0) * 100) / 100;
+  T.totals = q => {
+    const subtotal = p2(q.items.reduce((t, i) => t + p2(i.amt), 0)), vat = q.vatOn ? p2(subtotal * 0.2) : 0;
+    return {subtotal, vat, total: p2(subtotal + vat)};
+  };
+  T.makeQuote = (j, existing) => {
+    const d = T.data(), p = j.planSummary, pr = d.profile;
+    if (!p) return null;
+    const c = T.customer(j.customerId) || {};
+    const q = existing || {id: T.uid(), number: 'Q-' + String(++d.qn).padStart(4, '0'), jobId: j.id, created: Date.now(), status: 'Draft', notes: ''};
+    if (!q.expires) q.expires = q.created + (+pr.validity || 30) * 864e5;
+    Object.assign(q, {
+      title: T.jobTitle(j), site: j.site || c.address || '',
+      customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
+      scope: `Stud partition wall, ${p.L} mm long × ${p.H} mm high, ${p.openings} opening${p.openings === 1 ? '' : 's'}.`,
+      items: p.items.map(i => ({d: i.d, amt: p2(i.amt)})), vatOn: p.vatOn,
+      terms: q.terms != null ? q.terms : pr.terms
+    });
+    Object.assign(q, T.totals(q));
+    if (!existing) d.quotes.unshift(q);
+    if (['Enquiry', 'Estimating'].includes(j.status)) j.status = 'Quoted';
+    j.updated = Date.now(); T.save();
+    return q;
+  };
 })();

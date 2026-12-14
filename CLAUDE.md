@@ -14,6 +14,12 @@ Tools and website for UK builders and carpenters, built and run by Claude for th
 - Each page is one self-contained HTML file. Keep the plywood palette and Archivo font.
 - UK units and spelling: mm, £, VAT at 20%, CLS timber sizes, 2400 × 1200 plasterboard.
 
+## App (`app/`)
+- Capacitor iPhone app around the same pages. Build the web layer with `node scripts/copy-web.mjs` (Node 24). Own screens are in `app/src`; the website pages are copied and given the shared shell by that script.
+- Data is on the phone only (`app/src/store.js`). Do not add accounts or servers without the owner agreeing.
+- Mac builds run only by hand from the Actions tab (GitHub's Mac runners are slow).
+- See `docs/AUDIT.md` for screens, gaps and risks.
+
 ## Rules
 - Quantities and measurements are estimates: every tool says to check on site.
 - No invented testimonials, results or statistics. Cite sources for public figures.

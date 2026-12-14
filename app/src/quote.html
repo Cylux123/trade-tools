@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quote · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app noprint"><a class="apphome" id="back" href="business.html">‹ Quotes</a><h1 id="h">Quote</h1><p id="sub"></p></header>
+<main>
+<div id="warn"></div>
+<div class="card doc" id="doc" style="padding:18px"></div>
+<div class="noprint">
+<div class="row" style="margin:6px 0 14px"><button class="btn main grow" id="pdf" type="button">Send as PDF</button><button class="btn" id="txt" type="button">Send as text</button></div>
+<h2>Status</h2>
+<div class="row" id="stBtns" style="margin-bottom:6px"></div>
+<h2>Edit quote</h2>
+<div class="card" id="edit"></div>
+<div class="row" style="margin:6px 0 18px"><button class="btn" id="refresh" type="button">Update from the job</button><button class="btn danger" id="del" type="button">Delete quote</button></div>
+</div>
+</main></div>
+<script src="app.js"></script>
+<script>
+
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+const q = T.quote(T.qs('id'));
+if (!q) location.replace('business.html');
+const job = T.job(q.jobId);
+const pr = T.data().profile;
+const money = T.gbp, p2 = n => Math.round((+n || 0) * 100) / 100;
+const isoDay = t => new Date(t).toISOString().slice(0, 10);
+$('back').href = job ? 'job.html?id=' + encodeURIComponent(job.id) : 'business.html';
+$('back').textContent = job ? '‹ Back to job' : '‹ Quotes';
+
+function docHTML() {
+  const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
+  const c = q.customer || {};
+  const rows = q.items.map(i => `<tr><td style="padding:7px 0;border-bottom:1px solid #e6dccb">${esc(i.d)}</td><td style="padding:7px 0;border-bottom:1px solid #e6dccb;text-align:right;white-space:nowrap">${money(i.amt)}</td></tr>`).join('');
+  const tot = (a, b, bold) => `<tr><td style="padding:6px 0;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${a}</td><td style="padding:6px 0;text-align:right;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${b}</td></tr>`;
+  return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
+<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:#c63b22">QUOTE</div><div>${esc(q.number)}</div></td></tr></table>
+<table style="width:100%;border-collapse:collapse;margin:16px 0"><tr><td style="vertical-align:top;width:55%"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Prepared for</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right;font-size:.95em">Date: ${esc(T.day(q.created))}<br>Valid until: <b>${esc(T.day(q.expires))}</b>${q.site ? '<br>Site: ' + esc(q.site) : ''}</td></tr></table>
+<div style="font-weight:700;margin-bottom:2px">${esc(q.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(q.scope)}</div>
+<table style="width:100%;border-collapse:collapse">${rows}${tot('Subtotal', money(q.subtotal))}${q.vatOn ? tot('VAT at 20%', money(q.vat)) : ''}${tot('Total', money(q.total), true)}</table>
+${!q.vatOn ? `<div style="color:#6b6257;font-size:.85em;margin-top:4px">${pr.vatNo ? '' : 'No VAT charged.'}</div>` : ''}
+${q.notes ? `<div style="margin-top:14px;white-space:pre-wrap">${esc(q.notes)}</div>` : ''}
+<div style="margin-top:16px;color:#6b6257;font-size:.85em;white-space:pre-wrap">${esc(q.terms)}</div></div>`;
+}
+function textQuote() {
+  return [`${q.number} · ${q.title}`, q.customer.name && `For ${q.customer.name}`, q.scope, '', ...q.items.map(i => `${i.d}: ${money(i.amt)}`), `Subtotal: ${money(q.subtotal)}`, q.vatOn && `VAT at 20%: ${money(q.vat)}`, `Total: ${money(q.total)}`, '', `Valid until ${T.day(q.expires)}.`, q.notes, '', q.terms].filter(x => x !== false && x != null).join('\n');
+}
+function head() {
+  const late = ['Draft', 'Sent'].includes(q.status) && Date.now() > q.expires;
+  $('h').textContent = q.number; $('sub').textContent = `${q.status}${late ? ' · expired ' + T.day(q.expires) : ''} · ${money(q.total)}`;
+  $('warn').innerHTML = (pr.business || pr.name) ? '' : '<div class="jobbar noprint"><span>Add your business name and contact details so they show on the quote.</span><a href="profile.html">Open Profile</a></div>';
+  $('doc').innerHTML = docHTML();
+  $('stBtns').innerHTML = ['Draft', 'Sent', 'Accepted', 'Declined'].map(s => `<button class="btn small ${q.status === s ? 'main' : ''}" data-st="${s}" type="button">${s === 'Sent' ? 'Mark as sent' : s === 'Accepted' ? 'Customer accepted' : s === 'Declined' ? 'Customer declined' : 'Draft'}</button>`).join('');
+}
+function setStatus(s) {
+  q.status = s;
+  if (job) {
+    if (s === 'Accepted' && ['Enquiry', 'Estimating', 'Quoted'].includes(job.status)) job.status = 'Approved';
+    if (s === 'Sent' && ['Enquiry', 'Estimating'].includes(job.status)) job.status = 'Quoted';
+    job.updated = Date.now();
+  }
+  T.save(); head();
+}
+$('stBtns').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStatus(b.dataset.st); });
+
+function drawEdit() {
+  $('edit').innerHTML = q.items.map((i, n) => `<div class="mrow" data-n="${n}"><input class="d" type="text" value="${esc(i.d)}" aria-label="Description" style="flex:3;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px">
+<input class="a" type="number" inputmode="decimal" step="0.01" value="${i.amt}" aria-label="Amount in pounds" style="flex:1.2;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px"><button class="btn small danger" data-rm aria-label="Remove line">✕</button></div>`).join('') +
+`<button class="btn small" id="addLine" type="button" style="margin:8px 0 14px">＋ Add a line (extra work, discount as a minus)</button>
+<label class="f"><span>VAT</span><select id="vatSel"><option value="0">No VAT added</option><option value="1">Add VAT at 20%</option></select></label>
+<label class="f">Valid until<input id="exp" type="date" value="${isoDay(q.expires)}"></label>
+<label class="f">Note to the customer<textarea id="notes" placeholder="Start date, what's not included…">${esc(q.notes)}</textarea></label>
+<label class="f" style="margin:0">Terms<textarea id="terms" style="min-height:120px">${esc(q.terms)}</textarea></label>`;
+  $('vatSel').value = q.vatOn ? '1' : '0';
+}
+function recalc() { Object.assign(q, T.totals(q)); T.save(); head(); }
+$('edit').addEventListener('input', e => {
+  const row = e.target.closest('.mrow');
+  if (row) { const i = q.items[+row.dataset.n]; if (e.target.classList.contains('d')) i.d = e.target.value; else i.amt = p2(e.target.value); recalc(); }
+  else if (e.target.id === 'notes') { q.notes = e.target.value; T.save(); head(); }
+  else if (e.target.id === 'terms') { q.terms = e.target.value; T.save(); head(); }
+  else if (e.target.id === 'exp' && e.target.value) { q.expires = new Date(e.target.value + 'T23:59:59').getTime(); T.save(); head(); }
+});
+$('edit').addEventListener('change', e => { if (e.target.id === 'vatSel') { q.vatOn = e.target.value === '1'; recalc(); } });
+$('edit').addEventListener('click', e => {
+  const row = e.target.closest('.mrow');
+  if (e.target.closest('[data-rm]') && row) { q.items.splice(+row.dataset.n, 1); recalc(); drawEdit(); }
+  if (e.target.id === 'addLine') { q.items.push({d: 'Extra work', amt: 0}); recalc(); drawEdit(); }
+});
+$('refresh').onclick = () => {
+  if (!job || !job.planSummary) { UI.toast('The job has no stud wall to update from.'); return; }
+  if (!confirm('Replace the lines with the job\'s current figures? Any edits to the lines will be lost.')) return;
+  T.makeQuote(job, q); head(); drawEdit(); UI.toast('Updated from the job');
+};
+$('del').onclick = () => { if (confirm(`Delete ${q.number}? This can't be undone.`)) { T.data().quotes = T.data().quotes.filter(x => x !== q); T.save(); location.href = job ? 'job.html?id=' + encodeURIComponent(job.id) : 'business.html'; } };
+$('pdf').onclick = async () => {
+  if (q.status === 'Draft') setStatus('Sent');
+  if (!T.native) { window.print(); return; }
+  const html = `<html><body style="margin:0">${docHTML()}</body></html>`;
+  try { await T.plug('QuotePDF').share({html, filename: `${q.number} ${(q.customer.name || 'quote').replace(/[^\w .-]/g, '')}.pdf`}); }
+  catch (e) { UI.toast('Could not make the PDF.'); }
+};
+$('txt').onclick = async () => {
+  if (q.status === 'Draft') setStatus('Sent');
+  if (T.native) { try { await T.plug('Share').share({title: q.number, text: textQuote()}); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(textQuote()); UI.toast('Quote text copied'); } catch (e) { UI.toast('Copy blocked here'); }
+};
+head(); drawEdit();
+
+</script>
+</body>
+</html>

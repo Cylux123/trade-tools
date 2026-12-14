@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Business · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><h1>Business</h1><p>Quotes, customers and what's owed to you.</p></header>
+<main>
+<div class="stats"><div class="stat"><b id="sOut">£0</b><span id="sOutL">Quotes out</span></div><div class="stat"><b id="sAcc">£0</b><span id="sAccL">Accepted</span></div></div>
+<a class="card link row" href="customers.html"><span class="grow"><b>Customers</b><br><span class="muted" id="cc"></span></span>›</a>
+<h2>Quotes</h2>
+<div id="list"></div>
+<p class="empty" id="empty" hidden>No quotes yet. Plan a wall in a job, then tap <b>Create quote</b>.</p>
+<p class="muted">Invoices, stage payments and expenses are the next things we're building.</p>
+</main></div>
+<script src="app.js"></script>
+<script>
+
+const T = TT, $ = id => document.getElementById(id), esc = T.esc, d = T.data();
+const sum = l => l.reduce((t, q) => t + q.total, 0);
+const out = d.quotes.filter(q => ['Draft', 'Sent'].includes(q.status)), acc = d.quotes.filter(q => q.status === 'Accepted');
+$('sOut').textContent = T.gbp(sum(out)); $('sOutL').textContent = out.length === 1 ? '1 quote out' : out.length + ' quotes out';
+$('sAcc').textContent = T.gbp(sum(acc)); $('sAccL').textContent = acc.length === 1 ? '1 accepted' : acc.length + ' accepted';
+$('cc').textContent = d.customers.length === 1 ? '1 customer' : d.customers.length + ' customers';
+$('empty').hidden = d.quotes.length > 0;
+$('list').innerHTML = d.quotes.map(q => { const late = ['Draft', 'Sent'].includes(q.status) && Date.now() > q.expires;
+  return `<a class="card link" href="quote.html?id=${encodeURIComponent(q.id)}"><div class="row between"><b>${esc(q.number)} · ${esc(q.customer.name || q.title)}</b><span class="pill ${q.status === 'Accepted' ? 'ok' : q.status === 'Declined' || late ? 'grey' : ''}">${late ? 'Expired' : esc(q.status)}</span></div><div class="muted">${T.gbp(q.total)} · ${esc(q.title)} · ${T.short(q.created)}</div></a>`; }).join('');
+
+</script>
+</body>
+</html>
