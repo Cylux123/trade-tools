@@ -1,0 +1,6 @@
+{
+  "appId": "uk.tradetools.app",
+  "appName": "Trade Tools",
+  "webDir": "www",
+  "ios": { "contentInset": "always", "scheme": "Trade Tools" }
+}

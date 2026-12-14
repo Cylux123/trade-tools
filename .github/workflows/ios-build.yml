@@ -1,0 +1,40 @@
+name: iOS app build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'stud-wall-planner.html'
+      - 'site-tools.html'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Build the web layer and sync it into the iOS project
+        working-directory: app
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Compile for the iPhone simulator (no signing)
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 80
+          exit ${PIPESTATUS[0]}
