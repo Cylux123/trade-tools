@@ -35,7 +35,7 @@
 <div class="chips" id="cats"></div>
 <div class="chips sub" id="subs"></div>
 <div class="card" id="list"></div>
-<div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button></div>
+<div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button><button class="btn" id="more" type="button">Add more materials</button></div>
 <p class="muted" style="font-size:13px" id="src"></p>
 </section>
 
@@ -94,6 +94,7 @@ function drawList() {
   const rows = book.filter(x => (!cat || x.cat === cat) && (!subSel || k || T.subOf(x) === subSel) && (!k || (x.name || '').toLowerCase().includes(k)));
   const h = UI.bookList(rows, row, {cat, sub: subSel, flat: !!k});
   $('list').innerHTML = h || (book.length ? '<p class="muted" style="margin:6px 0 10px">No match.</p>' : '<p class="muted" style="margin:6px 0 10px">Nothing here yet. Tap <b>Add the standard list</b> for a ready-made list, then change what you need.</p>');
+  $('std').hidden = book.length > 0; $('more').hidden = book.length === 0;
   const mats = book.filter(x => x.kind === 'mat').length;
   $('adj').innerHTML = mats ? `<b>Prices higher or lower at your merchant?</b><p class="muted" style="margin:2px 0 8px;font-size:14px">Move all ${mats} material prices in one go.</p><div class="chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-adj="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}%</button>`).join('')}${undo ? '<button type="button" class="chip" id="undo">Undo</button>' : ''}</div>` : '';
   $('adj').hidden = !mats;
@@ -109,7 +110,33 @@ $('adj').addEventListener('click', e => {
   if (e.target.id === 'undo' && undo) { T.priceRestore(undo); undo = null; drawList(); drawKits(); UI.toast('Put back'); }
 });
 $('add').onclick = () => editItem(null);
-$('std').onclick = () => { const n = T.priceAddStarter(); drawList(); drawKits(); UI.toast(n ? `Added ${n} items. Change any that are different for you.` : 'You already have the whole standard list.'); };
+$('std').onclick = () => { const n = T.priceAddStarter(); drawList(); drawKits(); UI.toast(n ? `Added ${n} items. Change any that are different for you.` : 'You already have the standard list.'); };
+$('more').onclick = () => moreSheet();
+
+/* browse the rest of the standard materials and add the ones you use */
+function moreSheet() {
+  const left = () => T.STARTER.filter(s => !book.some(x => x.key === s.key));
+  let mc = (T.CATS.find(c => left().some(s => s.cat === c.id)) || {}).id || '';
+  const d = UI.sheet(`<h3>Add more materials</h3><p class="muted" style="margin:-6px 0 10px">Tap what you use. Prices are examples: change them after.</p><div class="chips" id="mC"></div><div id="mL" class="plist"></div><div class="row" style="margin-top:10px"><button class="btn main grow" id="mDone" type="button">Done</button></div>`);
+  const draw = () => {
+    const l = left();
+    d.querySelector('#mC').innerHTML = T.CATS.filter(c => T.STARTER.some(s => s.cat === c.id)).map(c => { const n = l.filter(s => s.cat === c.id).length; return `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${mc === c.id}">${UI.icon(c.icon)}${esc(c.name)}${n ? ` <span class="cnt">${n}</span>` : ' ✓'}</button>`; }).join('');
+    const inCat = T.STARTER.filter(s => s.cat === mc);
+    d.querySelector('#mL').innerHTML = (T.SUBS[mc] || []).map(sb => {
+      const items = inCat.filter(s => s.sub === sb); if (!items.length) return '';
+      const miss = items.filter(s => !book.some(x => x.key === s.key));
+      return `<div class="lh2 lh2row"><span>${esc(sb)}</span>${miss.length > 1 ? `<button type="button" class="linkbtn" data-all="${esc(sb)}">Add all ${miss.length}</button>` : ''}</div>` + items.map(s => { const have = book.some(x => x.key === s.key); return `<button type="button" class="prow" data-k="${esc(s.key)}"${have ? ' disabled' : ''}><span class="itile">${UI.icon(T.cat(s.cat).icon)}</span><span class="pm"><b>${esc(s.name)}</b><small>${esc(UI.per(s.unit))}${s.kind === 'mat' ? ' · example ' + P(s.price) : ''}</small></span><b class="pp">${have ? '✓ Added' : '＋ Add'}</b></button>`; }).join('');
+    }).join('');
+  };
+  d.addEventListener('click', e => {
+    const c = e.target.closest('#mC [data-c]'), k = e.target.closest('#mL [data-k]'), a = e.target.closest('[data-all]');
+    if (c) { mc = c.dataset.c; draw(); d.querySelector('#mL').scrollTop = 0; }
+    if (k && !k.disabled) { T.priceAddKeys([k.dataset.k]); draw(); drawList(); drawKits(); }
+    if (a) { T.priceAddKeys(T.STARTER.filter(s => s.cat === mc && s.sub === a.dataset.all).map(s => s.key)); draw(); drawList(); drawKits(); }
+    if (e.target.id === 'mDone') d.close();
+  });
+  draw();
+}
 
 function editItem(x) {
   const isNew = !x, rate = x && (x.kind === 'day' || x.kind === 'hour');

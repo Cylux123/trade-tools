@@ -280,3 +280,9 @@ dialog.sheet{max-height:92vh;overflow:auto}
 
 .lh2{margin:10px 0 2px;font-size:13.5px;font-weight:700;color:var(--ink)}
 .chips.sub{margin-top:-4px}.chips.sub .chip{min-height:34px;font-size:14px;padding:0 12px}
+
+.lh2row{display:flex;justify-content:space-between;align-items:center}.lh2row .linkbtn{font-size:14px;font-weight:600}
+.prow[disabled]{opacity:.55}.cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--tint);font-size:12.5px;line-height:20px;text-align:center}
+.chip[aria-pressed=true] .cnt{background:rgba(255,255,255,.25)}
+#mC{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}#mC .chip{flex:none}
+.btn[hidden]{display:none!important}

@@ -477,11 +477,15 @@
   T.sell = x => x.kind === 'mat' ? p2(T.cost(x) * (1 + (+rates().markup || 0) / 100)) : T.cost(x);
   T.itemByKey = k => k ? T.book().find(x => x.key === k || x.id === k) || null : null;
   /* add the starting list (any missing items); mult scales material prices, e.g. 0.9 for "about 10% cheaper" */
-  T.priceAddStarter = (mult = 1) => {
+  /* the everyday items every new user starts with; the rest of T.STARTER is there to browse and add */
+  T.CORE = ['lab_day', 'lab_hour', 'lab_mate', 'cls63', 'cls89', 'c16_75', 'c16_100', 'c24_150', 'pb2412', 'pb2409', 'pbmr', 'ply18', 'osb18', 'screws', 'fixings', 'hinges', 'adhesive', 'plaster', 'skirt', 'arch', 'caulk', 'lining', 'door', 'latch', 'ins100', 'skip', 'waste'];
+  /* add the standard items with these keys (any missing ones); mult scales material prices, e.g. 0.9 for "about 10% cheaper" */
+  T.priceAddKeys = (keys, mult = 1) => {
     const b = T.book(); let n = 0;
-    T.STARTER.forEach(s => { if (b.some(x => x.key === s.key)) return; b.push(Object.assign({id: T.uid()}, s, {price: s.kind === 'mat' ? p2(s.price * mult) : s.price, src: mult === 1 ? s.src : ''})); n++; });
+    T.STARTER.forEach(s => { if (!keys.includes(s.key) || b.some(x => x.key === s.key)) return; b.push(Object.assign({id: T.uid()}, s, {price: s.kind === 'mat' ? p2(s.price * mult) : s.price, src: mult === 1 ? s.src : ''})); n++; });
     T.save(); return n;
   };
+  T.priceAddStarter = (mult = 1) => T.priceAddKeys(T.CORE, mult);
   /* move every material price up or down by pct; returns what it was so it can be undone */
   T.priceAdjust = pct => { const before = T.book().map(x => [x.id, x.price, x.src]); T.book().forEach(x => { if (x.kind === 'mat') { x.price = p2(x.price * (1 + pct / 100)); x.src = ''; } }); T.save(); return before; };
   T.priceRestore = before => { const b = T.book(); before.forEach(([id, p, s]) => { const x = b.find(v => v.id === id); if (x) { x.price = p; x.src = s; } }); T.save(); };
