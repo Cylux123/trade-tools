@@ -110,7 +110,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -365,6 +365,17 @@
     try { await navigator.clipboard.writeText(text); UI.toast(done || 'Text copied'); } catch (e) { UI.toast('Copy blocked here'); }
   };
 
+  /* ---------- my prices: materials and rates saved once, added to any quote in a tap ---------- */
+  T.priceSave = lines => {
+    const d = T.data(); d.prices = d.prices || []; let added = 0, updated = 0;
+    lines.forEach(l => {
+      const name = (l.d || '').trim(), price = p4(l.price); if (!name || !(price > 0)) return;
+      const hit = d.prices.find(x => x.name.toLowerCase() === name.toLowerCase() && (x.unit || '') === (l.unit || ''));
+      if (hit) { if (hit.price !== price) { hit.price = price; updated++; } } else { d.prices.push({id: T.uid(), name, unit: l.unit || '', price}); added++; }
+    });
+    T.save(); return {added, updated};
+  };
+
   /* ---------- the lines of a quote, invoice or extra-work document ---------- */
   const num = n => String(+(+n || 0).toFixed(3));
   const hasQty = i => i.qty != null && !(+i.qty === 1 && !i.unit);
@@ -395,7 +406,21 @@
 <input class="d" type="text" value="${esc(i.d)}" placeholder="${esc(o.ph || 'Material or work, e.g. 12.5 mm plasterboard')}" aria-label="Description">
 <div class="g"><label>Qty<input class="q" type="number" inputmode="decimal" step="any" value="${i.qty || ''}" placeholder="0"></label><label>Unit<input class="u" type="text" list="units" value="${esc(i.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${i.price || ''}" placeholder="0.00"></label></div>
 <div class="foot">${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
-      `<button class="btn small" id="addLine" type="button" style="margin:8px 0 14px">${esc(o.add || '＋ Add a line')}</button>`;
+      `<div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0 6px"><button class="btn small" id="addLine" type="button">${esc(o.add || '＋ Add a line')}</button><button class="btn small" id="fromPrices" type="button">From my prices</button><button class="btn small" id="savePrices" type="button">Save lines to my prices</button></div><p class="muted" style="margin:0 0 14px;font-size:13px">${esc(o.hint || 'A minus price takes money off.')}</p>`;
+  };
+  /* pick one of my saved prices; cb(price) gets {name, unit, price, vat?} */
+  UI.priceSheet = cb => {
+    const list = (T.data().prices || []).filter(x => x.name).slice().sort((x, y) => x.name.localeCompare(y.name));
+    const d = UI.sheet(`<h3>My prices</h3>${list.length ? `<input id="psq" type="search" placeholder="Search" aria-label="Search my prices" style="display:block;width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;margin-bottom:8px"><div id="psl" style="max-height:46vh;overflow:auto"></div>` : '<p class="muted">Nothing saved yet. Add the materials and rates you use, or save the lines of a quote you have already priced.</p>'}
+<div class="row" style="margin-top:10px"><a class="btn grow" href="prices.html" style="display:flex;align-items:center;justify-content:center">Edit my prices</a><button class="btn" id="psno" type="button">Close</button></div>`);
+    d.querySelector('#psno').onclick = () => d.close();
+    const l = d.querySelector('#psl'); if (!l) return;
+    const draw = () => {
+      const k = d.querySelector('#psq').value.trim().toLowerCase(), rows = list.filter(x => !k || x.name.toLowerCase().includes(k));
+      l.innerHTML = rows.length ? rows.map(x => `<button class="btn" data-id="${esc(x.id)}" type="button" style="display:flex;width:100%;justify-content:space-between;gap:10px;text-align:left;margin:0 0 6px"><span>${esc(x.name)}</span><span class="muted" style="white-space:nowrap">${esc(UI.priceText(x.price))}${x.unit ? ' / ' + esc(x.unit) : ''}</span></button>`).join('') : '<p class="muted">No match.</p>';
+    };
+    d.querySelector('#psq').addEventListener('input', draw); draw();
+    l.addEventListener('click', e => { const b = e.target.closest('[data-id]'); const x = b && list.find(v => v.id === b.dataset.id); if (x) { d.close(); cb(x); } });
   };
   /* o.onChange() runs after any change (save, redraw the document); o.redraw() rebuilds the edit card; o.fresh() makes a new blank line */
   UI.linesBind = (el, d, o) => {
@@ -413,6 +438,13 @@
       const row = e.target.closest('.line');
       if (e.target.closest('[data-rm]') && row) { d.items.splice(+row.dataset.n, 1); if (!d.items.length && o.keepOne) d.items.push(o.fresh()); o.onChange(); o.redraw(); }
       if (e.target.id === 'addLine') { d.items.push(o.fresh()); o.onChange(); o.redraw(); }
+      if (e.target.id === 'fromPrices') UI.priceSheet(x => {
+        const only = d.items.length === 1 && !d.items[0].d && !(+d.items[0].price);
+        const line = T.mkLine(x.name, 1, x.unit, x.price, x.vat);
+        if (only) d.items[0] = line; else d.items.push(line);
+        o.onChange(); o.redraw();
+      });
+      if (e.target.id === 'savePrices') { const r = T.priceSave(d.items); UI.toast(r.added || r.updated ? `Saved to my prices: ${r.added} new, ${r.updated} updated` : 'Name a line and give it a price to save it.'); }
     });
   };
 

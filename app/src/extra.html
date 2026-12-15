@@ -98,7 +98,7 @@ $('inv').addEventListener('click', e => {
 /* editing (locked once signed) */
 function drawEdit() {
   if (decided()) { $('edit').innerHTML = '<p class="muted" style="margin:0">Locked while the sign-off stands.</p>'; return; }
-  $('edit').innerHTML = UI.linesHTML(x, {add: '＋ Add a line', ph: 'What the extra work is'}) + UI.vatSelect(x, pr) + `
+  $('edit').innerHTML = UI.linesHTML(x, {ph: 'What the extra work is', hint: 'Price each is for one; the total works itself out.'}) + UI.vatSelect(x, pr) + `
 <label class="f" style="margin:0">Note for the customer<textarea id="notes" placeholder="Why it is needed, or anything to know">${esc(x.notes)}</textarea></label>`;
 }
 const recalc = () => { Object.assign(x, T.totals(x)); save(); $('h').textContent = x.no; $('sub').textContent = `${x.status} · ${money(x.total)}`; $('doc').innerHTML = docHTML(); };

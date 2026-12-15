@@ -10,7 +10,7 @@
   const STATUSES = ['Enquiry', 'Estimating', 'Quoted', 'Approved', 'Scheduled', 'In progress', 'Completed', 'Invoiced', 'Paid'];
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
-    v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [], extras: [], exn: 0,
+    v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [], extras: [], exn: 0, prices: [],
     profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: 'inter', account: null, skipAccount: false}
   });
 

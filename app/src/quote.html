@@ -97,7 +97,7 @@ $('sign').addEventListener('click', e => { if (e.target.id === 'reopen') setStat
 
 function drawEdit() {
   if (signed()) { $('edit').innerHTML = '<p class="muted" style="margin:0">Locked while the customer\'s sign-off stands.</p>'; return; }
-  $('edit').innerHTML = UI.linesHTML(q, {add: '＋ Add a line (extra work, or a discount as a minus price)'}) + UI.vatSelect(q, pr) + `
+  $('edit').innerHTML = UI.linesHTML(q, {hint: 'Use a minus price for a discount.'}) + UI.vatSelect(q, pr) + `
 <label class="f">Valid until<input id="exp" type="date" value="${isoDay(q.expires)}"></label>
 <label class="f">Note to the customer<textarea id="notes" placeholder="Start date, what's not included…">${esc(q.notes)}</textarea></label>
 <label class="f" style="margin:0">Terms<textarea id="terms" style="min-height:120px">${esc(q.terms)}</textarea></label>`;

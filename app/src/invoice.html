@@ -151,7 +151,7 @@ ${c.phone ? '<a class="btn" id="rsms" href="#">Text</a>' : ''}${c.email ? '<a cl
 
 /* editing */
 function drawEdit() {
-  $('edit').innerHTML = UI.linesHTML(inv, {add: '＋ Add a line (a minus price takes money off)'}) + UI.vatSelect(inv, pr) + `
+  $('edit').innerHTML = UI.linesHTML(inv, {hint: 'A minus price takes money off.'}) + UI.vatSelect(inv, pr) + `
 <label class="f">Payment due by<input id="due" type="date" value="${isoDay(inv.due)}"></label>
 <label class="f" style="margin:0">Note on the invoice<textarea id="notes" placeholder="Anything the customer should know">${esc(inv.notes)}</textarea></label>`;
 }
