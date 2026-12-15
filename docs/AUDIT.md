@@ -97,3 +97,7 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 
 ### Calculators: Add to a quote
 - "Add to a quote" puts the materials on the job's draft quote (one is started if there is none) at the My prices selling price (cost plus mark-up). Items with no price-book entry go in at £0 to fill in. "Save to a job" keeps a result (the only action for stairs). Both ask which job when none is open. `T.addToQuote` in `app.js`. e2e_calc.py now 49 checks.
+
+## Spirit level redesign
+- Flat mode: wooden bezel, glass dome, centre ring and cross hairs. Edge mode: a wood and brass level body with a vial window and marks. Bubble has a glossy highlight and rolls with a small spring (steady movement if the phone asks for reduced motion). Green glow and a short vibration (where the browser allows it) when within 0.15°. New "Hold reading" button freezes the number and bubble.
+- Drawn with CSS only, no images, so the page stays one file. Tested with simulated sensor readings (e2e_level.py, 13 checks); not tested on a real phone sensor.
