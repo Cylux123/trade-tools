@@ -11,7 +11,7 @@
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
     v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
-    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: ''}
+    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: 'inter'}
   });
 
   let data;
@@ -46,13 +46,13 @@
   ];
   const applyLook = id => { if (LOOKS.some(l => l.id === id)) document.documentElement.dataset.look = id; else delete document.documentElement.dataset.look; };
   applyLook(data.profile.look);
-  /* The font can be changed on its own. Empty means each look uses its own font. */
+  /* The font can be changed on its own. Inter is the standard; empty means each look uses its own font. */
   const SYS = '-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif';
   const FONTS = [
+    {id: 'inter', name: 'Inter (standard)', stack: 'Inter,system-ui,sans-serif'},
     {id: '', name: 'Match the look', stack: ''},
     {id: 'system', name: 'iPhone system font', stack: SYS},
     {id: 'archivo', name: 'Archivo', stack: 'Archivo,system-ui,sans-serif'},
-    {id: 'inter', name: 'Inter', stack: 'Inter,system-ui,sans-serif'},
     {id: 'barlow', name: 'Barlow', stack: 'Barlow,system-ui,sans-serif'},
     {id: 'atkinson', name: 'Atkinson Hyperlegible', stack: '"Atkinson Hyperlegible",system-ui,sans-serif'},
     {id: 'worksans', name: 'Work Sans', stack: '"Work Sans",system-ui,sans-serif'},
