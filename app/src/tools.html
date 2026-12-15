@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <script src="store.js"></script>
+<style>h3.trade{margin:16px 0 8px;font-size:15px;color:var(--soft);font-weight:700}</style>
 </head>
 <body class="tt">
 <div class="shell">
@@ -15,7 +16,7 @@
 <h2>Calculators</h2>
 <a class="card link row" href="stud-wall-planner.html"><span class="gart" data-art="plan"></span><span class="grow"><b>Stud wall planner</b><br><span class="muted">Frame drawing, cut list, merchant order, quote</span></span>›</a>
 <a class="card link row" href="cutlist.html"><span class="gart" data-art="cut"></span><span class="grow"><b>Cutting list</b><br><span class="muted">Fewest lengths of timber, offcuts you can reuse</span></span>›</a>
-<h2>Quantities</h2>
+<h2>Quantities by trade</h2>
 <div id="qlist"></div>
 <h2>Measure</h2>
 <a class="card link row" href="site-tools.html#level"><span class="gart" data-art="level"></span><span class="grow"><b>Spirit level</b><br><span class="muted">Flat or on its edge</span></span>›</a>
@@ -27,7 +28,8 @@
 <script src="calcs.js"></script>
 <script src="app.js"></script>
 <script>
-document.getElementById('qlist').innerHTML = TTCALCS.list.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('');
+document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => `<h3 class="trade">${TT.esc(t)}</h3>` + TTCALCS.list.filter(c => c.trade === t).map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('')).join('');
+if (window.TTArt) document.querySelectorAll('#qlist [data-art]').forEach(el => { if (TTArt[el.dataset.art]) el.innerHTML = TTArt[el.dataset.art]; });
 </script>
 </body>
 </html>

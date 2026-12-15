@@ -427,11 +427,11 @@
     timber: ['CLS studwork', 'Structural timber (C16 and C24)', 'Battens', 'Planed timber', 'Decking and fencing'],
     boards: ['Plasterboard', 'Plywood and OSB', 'MDF and hardboard', 'Cement and tile backer'],
     fixings: ['Screws and nails', 'Plugs, anchors and brackets', 'Hinges and hardware', 'Adhesives and foam'],
-    finishing: ['Skirting and architrave', 'Rails and window boards', 'Plastering and jointing', 'Sealants and decorating'],
+    finishing: ['Skirting and architrave', 'Rails and window boards', 'Plastering and jointing', 'Sealants and decorating', 'Tiling'],
     doors: ['Doors', 'Linings and frames', 'Ironmongery'],
     flooring: ['Floor boards and sheets', 'Laminate and underlay', 'Trims and beading'],
     insulation: ['Mineral wool', 'PIR boards', 'Membranes and tapes'],
-    other: ['Skips and waste', 'Site consumables', 'Hire']
+    other: ['Skips and waste', 'Site consumables', 'Hire', 'Paving and fencing']
   };
   T.subOf = x => (T.SUBS[x.cat] || []).includes(x.sub) ? x.sub : '';
   T.cat = id => T.CATS.find(c => c.id === id) || T.CATS[T.CATS.length - 1];
@@ -442,6 +442,8 @@
   T.PRICE_SOURCES = {tp: 'Travis Perkins retail price before VAT, checked 15 Dec 2026'};
   T.STARTER = [
     /* [key, category, subcategory, kind, name, unit, price, source] */
+    ['tile', 'finishing', 'Tiling', 'mat', 'Wall or floor tiles', 'm²', 22], ['tadh', 'finishing', 'Tiling', 'mat', 'Tile adhesive, 20 kg bag', 'bag', 16], ['tgrout', 'finishing', 'Tiling', 'mat', 'Tile grout, 5 kg', 'bag', 12], ['tspace', 'finishing', 'Tiling', 'mat', 'Tile spacers, bag of 250', 'bag', 3],
+    ['slab', 'other', 'Paving and fencing', 'mat', 'Paving slab 600 × 600', 'each', 6], ['fpanel', 'other', 'Paving and fencing', 'mat', 'Fence panel 1.83 × 1.83 m', 'each', 32], ['gravelb', 'other', 'Paving and fencing', 'mat', 'Concrete gravel board 1.83 m', 'each', 9],
     ['lab_day', 'labour', 'Day and hourly rates', 'day', 'Your day rate', 'day', 220], ['lab_hour', 'labour', 'Day and hourly rates', 'hour', 'Your hourly rate', 'hour', 0], ['lab_mate', 'labour', 'Day and hourly rates', 'lab', 'Labourer, day rate', 'day', 140], ['lab_app', 'labour', 'Day and hourly rates', 'lab', 'Apprentice, day rate', 'day', 100],
     ['lab_call', 'labour', 'Call-outs and small jobs', 'lab', 'Call-out charge', 'each', 50], ['lab_min', 'labour', 'Call-outs and small jobs', 'lab', 'Small job, minimum charge', 'each', 80],
     ['cls38', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 38', 'm', 1.3], ['cls63', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 63', 'm', 1.88, 'tp'], ['cls89', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 89', 'm', 2.72, 'tp'], ['cls140', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 140', 'm', 4.2],

@@ -186,9 +186,147 @@
           checks, buy: total <= stock ? [{name: 'Rafters (size to be confirmed)', qty: rafters, unit: '× ' + M(stock), per: 1}] : [],
           note: 'Length is measured along the top edge of the rafter, ignoring the ridge board and any bird\'s mouth cut. The size and spacing of rafters depend on the span, the load and the timber grade, so use span tables or get the roof designed. This only works out lengths and numbers.'
         };
+      }},
+
+    /* ================================================================ tiling */
+    {id: 'tiles', trade: 'Tiling', icon: 'floor', name: 'Wall and floor tiles', blurb: 'Tiles, adhesive and grout for a wall or floor',
+      inputs: [
+        num('L', 'Length', 'mm', 3000), num('W', 'Width or height', 'mm', 2400),
+        num('open', 'Areas to leave out (bath, door)', 'm²', 0),
+        chips('size', 'Tile size', [['300x300', '300 × 300'], ['600x300', '600 × 300'], ['600x600', '600 × 600'], ['450x450', '450 × 450'], ['200x100', '200 × 100']], '300x300'),
+        num('gap', 'Grout joint', 'mm', 3), num('thick', 'Tile thickness', 'mm', 9), num('waste', 'Extra for cuts and breakage', '%', 10),
+        num('cov', 'Adhesive used', 'kg per m²', 4, {hint: 'Check the bag. It depends on the tile size and the notch of the trowel.'})
+      ],
+      run(v) {
+        const L = +v.L, W = +v.W, open = Math.max(0, +v.open || 0), g = Math.max(0, +v.gap || 0), T = Math.max(0, +v.thick || 0), waste = Math.max(0, +v.waste || 0), cov = Math.max(0, +v.cov || 0);
+        const bad = pos(L, 'the length') || pos(W, 'the width or height');
+        if (bad) return {warn: bad};
+        const [tw, th] = String(v.size || '300x300').split('x').map(Number), area = L * W / 1e6 - open;
+        if (area <= 0) return {warn: 'The areas to leave out are bigger than the surface. Check the numbers.'};
+        const per = 1e6 / ((tw + g) * (th + g)), tiles = up(area * per * (1 + waste / 100)), cover = area * (1 + waste / 100);
+        const adhKg = area * cov, bags = Math.max(1, up(adhKg / 20)), groutKg = area * ((tw + th) * g * T / (tw * th)) * 1.6, groutBags = Math.max(1, up(groutKg / 5));
+        return {
+          head: [[tiles.toLocaleString('en-GB') + ' tiles', n1(cover) + ' m² with extra'], [bags + ' bags', 'of adhesive']],
+          rows: [['Area to tile', n2(area) + ' m²'], ['Tiles per m², with joints', n1(per)], ['Tiles with ' + waste + '% extra', tiles.toLocaleString('en-GB')], ['Adhesive', n1(adhKg) + ' kg (20 kg bags)'], ['Grout (assuming 1.6 kg per litre)', n2(groutKg) + ' kg (5 kg bags)']],
+          buy: [{name: 'Tiles', qty: +n2(cover), unit: 'm²', key: 'tile', per: 1}, {name: 'Tile adhesive, 20 kg bag', qty: bags, unit: bags === 1 ? 'bag' : 'bags', key: 'tadh', per: 1}, {name: 'Tile grout, 5 kg', qty: groutBags, unit: groutBags === 1 ? 'bag' : 'bags', key: 'tgrout', per: 1}],
+          note: 'Tiles are usually sold by the box and by the m², so check what is in a box. Allow more for patterned tiles, diagonal laying or a lot of small cuts. Adhesive and grout use varies by product: check the bag or tub.'
+        };
+      }},
+
+    /* ============================================================== decorating */
+    {id: 'paint', trade: 'Decorating', icon: 'bucket', name: 'Paint', blurb: 'Litres of emulsion for walls and ceiling',
+      inputs: [
+        num('L', 'Room length', 'mm', 4000), num('W', 'Room width', 'mm', 3500), num('H', 'Ceiling height', 'mm', 2400),
+        num('open', 'Doors and windows to leave out', 'm²', 3, {hint: 'A door is about 1.5 m². A window is its width × height.'}),
+        chips('ceil', 'Paint the ceiling too', [['1', 'Yes'], ['0', 'No']], '0'),
+        chips('coats', 'Coats', [['1', '1'], ['2', '2'], ['3', '3']], '2'),
+        num('cov', 'One litre covers', 'm²', 12, {hint: 'Check the tin. Bare plaster and dark colours cover less.'})
+      ],
+      run(v) {
+        const L = +v.L, W = +v.W, H = +v.H, open = Math.max(0, +v.open || 0), coats = Math.max(1, Math.round(+v.coats || 2)), cov = +v.cov, ceil = v.ceil === '1';
+        const bad = pos(L, 'the room length') || pos(W, 'the room width') || pos(H, 'the ceiling height') || pos(cov, 'how much one litre covers');
+        if (bad) return {warn: bad};
+        const walls = 2 * (L + W) * H / 1e6 - open;
+        if (walls <= 0) return {warn: 'The doors and windows are bigger than the walls. Check the numbers.'};
+        const ca = ceil ? L * W / 1e6 : 0, area = walls + ca, litres = area * coats / cov, tubs = Math.max(1, up(litres / 10));
+        return {
+          head: [[n1(litres) + ' litres', coats + (coats === 1 ? ' coat' : ' coats')], [n1(area) + ' m²', 'to paint']],
+          rows: [['Walls', n2(walls) + ' m²'], ['Ceiling', ca ? n2(ca) + ' m²' : 'not included'], ['Total area', n2(area) + ' m²'], [coats + ' coats at ' + n1(cov) + ' m² per litre', n1(litres) + ' litres']],
+          buy: [{name: 'Emulsion paint, 10 litre', qty: tubs, unit: tubs === 1 ? 'tub' : 'tubs', key: 'emul', per: 1}],
+          note: 'Woodwork, skirting and doors are not included. Use a smaller tin if you only need a few litres. Check the coverage on the tin.'
+        };
+      }},
+
+    {id: 'wallpaper', trade: 'Decorating', icon: 'wall', name: 'Wallpaper', blurb: 'Rolls needed, allowing for pattern repeat',
+      inputs: [
+        num('run', 'Total width of walls to paper', 'mm', 10000, {hint: 'Add up the walls you will cover.'}), num('H', 'Wall height', 'mm', 2400),
+        num('rw', 'Roll width', 'mm', 530), num('rl', 'Roll length', 'mm', 10050, {hint: 'A standard UK roll is 10.05 m long and 530 mm wide. Check the label.'}),
+        num('rep', 'Pattern repeat (0 for plain)', 'mm', 0), num('trim', 'Trim top and bottom', 'mm', 100)
+      ],
+      run(v) {
+        const run = +v.run, H = +v.H, rw = +v.rw, rl = +v.rl, rep = Math.max(0, +v.rep || 0), trim = Math.max(0, +v.trim || 0);
+        const bad = pos(run, 'the width of the walls') || pos(H, 'the wall height') || pos(rw, 'the roll width') || pos(rl, 'the roll length');
+        if (bad) return {warn: bad};
+        const drops = up(run / rw);
+        let drop = H + trim; if (rep > 0) drop = up(drop / rep) * rep;
+        if (drop > rl) return {warn: 'One drop is longer than a roll. Check the height and the roll length.'};
+        const per = Math.floor(rl / drop), rolls = up(drops / per);
+        return {
+          head: [[rolls + (rolls === 1 ? ' roll' : ' rolls'), 'to buy'], [drops + ' drops', per + ' per roll']],
+          rows: [['Drops across the walls', String(drops)], ['Length of each drop', n1(drop) + ' mm'], ['Drops from one roll', String(per)], ['Rolls', String(rolls)]],
+          buy: [{name: 'Wallpaper, ' + rw + ' mm wide', qty: rolls, unit: rolls === 1 ? 'roll' : 'rolls', per: 1}],
+          note: 'Doors and windows are not taken off, which leaves a little spare. Buy all rolls in one go from the same batch number. Check on site.'
+        };
+      }},
+
+    /* ============================================================== plastering */
+    {id: 'skim', trade: 'Plastering', icon: 'board', name: 'Skim and beads', blurb: 'Bags of finish plaster and corner beads',
+      inputs: [
+        num('L', 'Length of walls', 'mm', 10000), num('H', 'Height', 'mm', 2400), num('ceil', 'Ceiling area', 'm²', 0),
+        num('open', 'Doors and windows to leave out', 'm²', 3),
+        num('cov', 'One 25 kg bag covers', 'm²', 12, {hint: 'Check the bag. It depends on how thick you skim.'}),
+        num('corners', 'External corners', '', 0), num('cornerh', 'Height of each corner', 'mm', 2400)
+      ],
+      run(v) {
+        const L = +v.L, H = +v.H, ceil = Math.max(0, +v.ceil || 0), open = Math.max(0, +v.open || 0), cov = +v.cov, corners = Math.max(0, Math.round(+v.corners || 0)), ch = +v.cornerh || 0;
+        const bad = pos(L, 'the length of the walls') || pos(H, 'the height') || pos(cov, 'what one bag covers');
+        if (bad) return {warn: bad};
+        const walls = L * H / 1e6 - open;
+        if (walls <= 0) return {warn: 'The doors and windows are bigger than the walls. Check the numbers.'};
+        const area = walls + ceil, bags = up(area / cov), beadM = corners * ch / 1000, beads = up(beadM / 3);
+        const buy = [{name: 'Multi-finish plaster 25 kg', qty: bags, unit: bags === 1 ? 'bag' : 'bags', key: 'plaster', per: 1}];
+        if (beads) buy.push({name: 'Corner bead, 3 m', qty: beads, unit: beads === 1 ? 'length' : 'lengths', key: 'bead', per: 1});
+        return {
+          head: [[bags + (bags === 1 ? ' bag' : ' bags'), 'of finish plaster'], [n1(area) + ' m²', 'to skim']],
+          rows: [['Walls', n2(walls) + ' m²'], ['Ceiling', n2(ceil) + ' m²'], ['Total to skim', n2(area) + ' m²'], ['Bags at ' + n1(cov) + ' m² each', String(bags)], ['Corner bead', beads ? beads + ' × 3 m (' + n1(beadM) + ' m of corner)' : 'none']],
+          buy, note: 'Boards that are not primed or that soak up a lot will use more plaster. Bonding or backing coats are not included. Check the bag.'
+        };
+      }},
+
+    /* ============================================================== landscaping */
+    {id: 'paving', trade: 'Landscaping', icon: 'floor', name: 'Paving', blurb: 'Slabs, bedding and sub-base for a patio or path',
+      inputs: [
+        num('L', 'Length', 'mm', 4000), num('W', 'Width', 'mm', 3000),
+        chips('size', 'Slab size', [['600x600', '600 × 600'], ['450x450', '450 × 450'], ['600x300', '600 × 300'], ['300x300', '300 × 300']], '600x600'),
+        num('gap', 'Joint', 'mm', 10), num('waste', 'Extra for cuts', '%', 10),
+        num('bed', 'Bedding layer depth', 'mm', 40), num('sub', 'Sub-base depth', 'mm', 100)
+      ],
+      run(v) {
+        const L = +v.L, W = +v.W, g = Math.max(0, +v.gap || 0), waste = Math.max(0, +v.waste || 0), bed = Math.max(0, +v.bed || 0), sub = Math.max(0, +v.sub || 0);
+        const bad = pos(L, 'the length') || pos(W, 'the width');
+        if (bad) return {warn: bad};
+        const [sw, sh] = String(v.size || '600x600').split('x').map(Number), area = L * W / 1e6, per = 1e6 / ((sw + g) * (sh + g)), slabs = up(area * per * (1 + waste / 100));
+        const bv = area * bed / 1000, sv = area * sub / 1000;
+        return {
+          head: [[slabs.toLocaleString('en-GB') + ' slabs', sw + ' × ' + sh], [n1(area) + ' m²', 'to pave']],
+          rows: [['Area', n2(area) + ' m²'], ['Slabs per m², with joints', n1(per)], ['Slabs with ' + waste + '% extra', slabs.toLocaleString('en-GB')], ['Bedding, ' + bed + ' mm deep', n2(bv) + ' m³'], ['Sub-base, ' + sub + ' mm deep', n2(sv) + ' m³ (compacted)']],
+          buy: [{name: 'Paving slab ' + sw + ' × ' + sh, qty: slabs, unit: 'each', key: sw === 600 && sh === 600 ? 'slab' : undefined, per: 1}, {name: 'Bedding (sharp sand and cement)', qty: +n2(bv), unit: 'm³', per: 1}, {name: 'Sub-base (hardcore)', qty: +n2(sv), unit: 'm³', per: 1}],
+          note: 'Allow for a fall so the water runs away from the house, and for edging. Slabs are usually sold by the pack. Check the depths with your supplier.'
+        };
+      }},
+
+    {id: 'fencing', trade: 'Landscaping', icon: 'wall', name: 'Fencing', blurb: 'Panels, posts and gravel boards for a straight run',
+      inputs: [
+        num('L', 'Length of fence', 'mm', 9000),
+        chips('pw', 'Panel width', [['1830', '1.83 m (6 ft)'], ['1520', '1.52 m (5 ft)']], '1830'),
+        chips('ph', 'Panel height', [['900', '0.9 m'], ['1200', '1.2 m'], ['1500', '1.5 m'], ['1800', '1.8 m']], '1800'),
+        num('post', 'Post width', 'mm', 100), num('ground', 'Post buried', 'mm', 600)
+      ],
+      run(v) {
+        const L = +v.L, pw = +v.pw || 1830, ph = +v.ph || 1800, post = Math.max(0, +v.post || 0), ground = Math.max(0, +v.ground || 0);
+        const bad = pos(L, 'the length of the fence');
+        if (bad) return {warn: bad};
+        const panels = Math.max(1, up((L - post) / (pw + post))), posts = panels + 1, plen = ph + ground, plenM = plen / 1000;
+        return {
+          head: [[panels + (panels === 1 ? ' panel' : ' panels'), n2(pw / 1000) + ' m wide'], [posts + ' posts', n2(plenM) + ' m long']],
+          rows: [['Panels', String(panels)], ['Posts (one more than panels)', String(posts)], ['Length of each post', n2(plenM) + ' m (panel height plus buried)'], ['Gravel boards', String(panels)], ['Fence length covered', n1((panels * (pw + post) + post) / 1000) + ' m']],
+          buy: [{name: 'Fence panel', qty: panels, unit: 'each', key: 'fpanel', per: 1}, {name: 'Fence post', qty: posts, unit: '× ' + n2(plenM) + ' m', key: 'fpost', per: plenM}, {name: 'Gravel board 1.83 m', qty: panels, unit: 'each', key: 'gravelb', per: 1}],
+          note: 'A single straight run. Add posts for corners and gates, and check the post size for the height. Concrete and fixings are not included.'
+        };
       }}
   ];
 
-  const api = {list, byId: id => list.find(c => c.id === id) || null, defaults: c => Object.fromEntries(c.inputs.map(i => [i.id, i.def]))};
+  list.forEach(c => { if (!c.trade) c.trade = 'Building and carpentry'; });
+  const api = {list, trades: () => [...new Set(list.map(c => c.trade))], byId: id => list.find(c => c.id === id) || null, defaults: c => Object.fromEntries(c.inputs.map(i => [i.id, i.def]))};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TTCALCS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

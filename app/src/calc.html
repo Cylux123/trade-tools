@@ -50,7 +50,7 @@ const job = T.job(T.qs('job'));
 const q = job ? '&job=' + encodeURIComponent(job.id) : '';
 document.title = def.name + ' · Trade Tools';
 $('ttl').textContent = def.name; $('sub').textContent = def.blurb;
-$('others').innerHTML = TTCALCS.list.map(c => `<a href="calc.html?c=${c.id}${q}"${c.id === def.id ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`).join('');
+$('others').innerHTML = TTCALCS.list.filter(c => c.trade === def.trade).map(c => `<a href="calc.html?c=${c.id}${q}"${c.id === def.id ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`).join('');
 if (job) {
   $('back').href = 'job.html?id=' + encodeURIComponent(job.id); $('back').textContent = '‹ Back to job';
   $('jobbar').innerHTML = `<div class="jobbar"><span>Saving into <b>${esc(T.jobTitle(job))}</b></span><a href="job.html?id=${encodeURIComponent(job.id)}">Open job</a></div>`;
@@ -63,14 +63,14 @@ $('inputs').innerHTML = def.inputs.map(i => i.chips
   : `<label class="f"${i.hint ? ' style="grid-column:1/-1"' : ''}>${esc(i.label)}${i.unit ? ' (' + esc(i.unit) + ')' : ''}<input data-num="${i.id}" type="number" inputmode="decimal" step="any" min="0" value="${esc(s[i.id])}">${i.hint ? `<small>${esc(i.hint)}</small>` : ''}</label>`).join('');
 
 function buyLines(r) {
-  let total = 0, missing = 0;
+  let total = 0, missing = 0; const keys = [];
   const lines = (r.buy || []).map(b => {
     const it = b.key ? T.itemByKey(b.key) : null, cost = it ? T.p2(b.qty * (b.per || 1) * T.cost(it)) : null;
-    if (b.key && !it) missing++; else if (cost != null) total += cost;
+    if (b.key && !it) { missing++; keys.push(b.key); } else if (cost != null) total += cost;
     const qty = (b.unit.startsWith('×') ? b.qty + ' ' + b.unit : b.qty.toLocaleString('en-GB') + ' ' + b.unit);
     return {b, qty, cost, text: `${qty} ${b.name}`};
   });
-  return {lines, total, missing};
+  return {lines, total, missing, keys};
 }
 let cur = null;
 function run() {
@@ -85,7 +85,7 @@ function run() {
   const bl = buyLines(r);
   $('buyCard').hidden = !bl.lines.length;
   $('buy').innerHTML = bl.lines.map(l => `<div class="bl"><span>${esc(l.qty)}<small>${esc(l.b.name)}${l.b.key && l.cost == null ? ' · not in My prices' : ''}</small></span><b>${l.cost != null ? esc(T.gbp(l.cost)) : ''}</b></div>`).join('')
-    + (bl.total ? `<div class="bl"><span><b>Estimated cost</b><small>At the prices you pay, before VAT${bl.missing ? '. Items not in My prices are left out' : ''}</small></span><b>${esc(T.gbp(bl.total))}</b></div>` : '');
+    + (bl.keys.length ? `<div class="row" style="margin-top:8px"><button class="btn small" id="addPrices" type="button">Add ${bl.keys.length === 1 ? 'this' : 'these'} to My prices</button></div>` : '') + (bl.total ? `<div class="bl"><span><b>Estimated cost</b><small>At the prices you pay, before VAT${bl.missing ? '. Items not in My prices are left out' : ''}</small></span><b>${esc(T.gbp(bl.total))}</b></div>` : '');
   const text = [def.name, ''].concat(r.rows.map(([a, b]) => `${a}: ${b}`), bl.lines.length ? ['', 'To buy:'].concat(bl.lines.map(l => `  ${l.text}`), bl.total ? [`Estimated cost: ${T.gbp(bl.total)} before VAT`] : []) : [], ['', 'An estimate: check on site.']).join('\n');
   $('copy').dataset.text = text; cur = {r, bl};
   $('toQuote').hidden = !bl.lines.length; $('actNote').textContent = bl.lines.length ? 'Put these materials on a quote, priced from My prices with your mark-up. Lines with no price are left at £0 for you to fill in.' : 'Keep this result with a job so you can find it again.';
@@ -95,6 +95,7 @@ function run() {
     T.touch(job);
   }
 }
+$('buy').addEventListener('click', e => { if (e.target.id === 'addPrices') { T.priceAddKeys(cur.bl.keys, 1); UI.toast('Added to My prices'); run(); } });
 $('inputs').addEventListener('input', e => { const k = e.target.dataset.num; if (k) { s[k] = e.target.value; run(); } });
 $('inputs').addEventListener('change', e => { if (e.target.type === 'radio') { s[e.target.name] = e.target.value; run(); } });
 $('copy').onclick = async () => {

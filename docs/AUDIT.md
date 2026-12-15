@@ -101,3 +101,9 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 ## Spirit level redesign
 - Flat mode: wooden bezel, glass dome, centre ring and cross hairs. Edge mode: a wood and brass level body with a vial window and marks. Bubble has a glossy highlight and rolls with a small spring (steady movement if the phone asks for reduced motion). Green glow and a short vibration (where the browser allows it) when within 0.15°. New "Hold reading" button freezes the number and bubble.
 - Drawn with CSS only, no images, so the page stays one file. Tested with simulated sensor readings (e2e_level.py, 13 checks); not tested on a real phone sensor.
+
+## More trades (quantity calculators)
+- Six new calculators in `calcs.js`, grouped by `trade` on the Tools screen: tiling (wall and floor tiles, adhesive, grout), decorating (paint, wallpaper), plastering (skim and corner beads), landscaping (paving, fencing). 13 calculators in all. Each has a drawing in `art.js`.
+- Added price-book items for tiles, adhesive, grout, spacers, paving slab, fence panel and gravel board (placeholder prices, not checked). A calculator line missing from My prices now has an "Add these to My prices" button.
+- Coverage figures that depend on the product (paint per litre, plaster per bag, adhesive per m²) are inputs with typical defaults and a "check the tin or bag" hint. Grout uses the standard joint-volume formula with 1.6 kg per litre. Typical defaults are my assumptions, not manufacturer data.
+- Not built: electrical and plumbing (regulated, safety sizing), roof coverings, hips and valleys. Hand-checked numbers in `e2e_calc.py` (64 checks). Not tested on a real iPhone.

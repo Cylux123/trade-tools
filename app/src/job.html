@@ -223,8 +223,8 @@ function drawCut() {
 function drawCalcs() {
   const c = (job && job.calcs) || {}, ids = Object.keys(c).filter(k => TTCALCS.byId(k));
   const saved = ids.map(k => { const x = c[k]; return `<a class="row between" data-tool href="calc.html?c=${k}" style="padding:8px 0;color:inherit;text-decoration:none"><span><b>${esc(x.name)}</b><br><span class="muted">${esc((x.head || []).map(h => h[0]).join(', '))}${x.cost ? ' · ' + T.gbp(x.cost) : ''}</span></span>›</a>`; }).join('');
-  const more = TTCALCS.list.filter(d => !ids.includes(d.id)).map(d => `<a class="btn small" data-tool href="calc.html?c=${d.id}">${esc(d.name)}</a>`).join('');
-  $('calcCard').innerHTML = (saved || '<p class="muted">Stairs, skirting, boarding, decking, concrete, bricks and roof. Saved here as you work.</p>') + `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">${more}</div>`;
+  const more = TTCALCS.list.filter(d => !ids.includes(d.id)).map(d => `<a class="btn small" style="flex:none;white-space:nowrap" data-tool href="calc.html?c=${d.id}">${esc(d.name)}</a>`).join('');
+  $('calcCard').innerHTML = (saved || '<p class="muted">Stairs, skirting, tiles, paint, plaster, paving and more. Saved here as you work.</p>') + `<div class="row" style="flex-wrap:nowrap;overflow-x:auto;gap:8px;margin-top:8px;padding-bottom:4px">${more}</div>`;
 }
 
 /* quotes */
