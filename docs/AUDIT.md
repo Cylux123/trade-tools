@@ -113,3 +113,7 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 
 ### Tools screen: pictures and sub-groups
 - Each trade header has a drawing. Building and carpentry has sub-headings: Framing and cutting (stud wall planner, cutting list, moved in from their own section), Stairs and roofs, Finishing and boarding, Outdoor and masonry. Trades with one sub-group show no sub-heading.
+
+### Home shortcuts and tidier Tools
+- Home "Tap to start": New job, Calculators (opens Tools), Spirit level, AR tape, My prices. Stud wall planner and cutting list moved into Tools under Building and carpentry.
+- On Tools, each sub-heading in Building and carpentry is its own closed category (Framing and cutting, Stairs and roofs, Finishing and boarding, Outdoor and masonry), with a count. Open state is remembered for the session.

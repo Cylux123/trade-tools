@@ -17,7 +17,13 @@ details.trade>summary::after{content:"›";margin-left:auto;font-size:24px;line-
 details.trade[open]>summary::after{transform:rotate(90deg)}
 details.trade[open]>summary{margin-bottom:6px;background:var(--tint)}
 .tg.gart{width:72px;height:52px;flex:none}.tg.gart svg{width:100%;height:100%}
-.subh{margin:14px 4px 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:700}
+.subcat{margin:0 0 8px}
+.subcat>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--rule);border-radius:14px;background:var(--bg);font-weight:700;font-size:15px;min-height:48px}
+.subcat>summary::-webkit-details-marker{display:none}
+.subcat>summary small{margin-left:auto;font-weight:500;font-size:13px;color:var(--soft)}
+.subcat>summary::after{content:"›";font-size:22px;line-height:1;color:var(--soft);transition:transform .2s}
+.subcat[open]>summary::after{transform:rotate(90deg)}
+.subcat[open]>summary{margin-bottom:6px;background:var(--tint)}
 </style>
 </head>
 <body class="tt">
@@ -45,7 +51,7 @@ const EXTRA = [
 const card = c => `<a class="card link row" href="${c.href || 'calc.html?c=' + c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`;
 document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => {
   const l = EXTRA.filter(c => c.trade === t).concat(TTCALCS.list.filter(c => c.trade === t)), subs = [...new Set(l.map(c => c.sub))];
-  const body = subs.map(sb => (subs.length > 1 ? `<div class="subh">${TT.esc(sb)}</div>` : '') + l.filter(c => c.sub === sb).map(card).join('')).join('');
+  const body = subs.map(sb => (subs.length > 1 ? (m => `<details class="subcat" data-t="${TT.esc(t + '/' + sb)}"${openT.includes(t + '/' + sb) ? ' open' : ''}><summary>${TT.esc(sb)}<small>${m.length}</small></summary>${m.map(card).join('')}</details>`)(l.filter(c => c.sub === sb)) : l.filter(c => c.sub === sb).map(card).join(''))).join('');
   return `<details class="trade" data-t="${TT.esc(t)}"${openT.includes(t) ? ' open' : ''}><summary><span class="gart tg" data-art="${ICON[t] || 'plan'}"></span><span><b>${TT.esc(t)}</b><small>${l.length} ${l.length === 1 ? 'calculator' : 'calculators'}</small></span></summary>${body}</details>`;
 }).join('');
 document.getElementById('qlist').addEventListener('toggle', () => { try { sessionStorage.setItem('tt-trades', JSON.stringify([...document.querySelectorAll('#qlist details[open]')].map(d => d.dataset.t))); } catch (e) {} }, true);
