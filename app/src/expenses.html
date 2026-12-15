@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expenses · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" href="business.html">‹ Business</a><h1>Expenses and mileage</h1><p>Receipts, miles and your tax-year summary.</p></header>
+<main>
+<div class="card" id="lock" hidden></div>
+<div id="wrap" hidden>
+<div class="chips" id="yrs" role="radiogroup" aria-label="Tax year"></div>
+<div class="row" style="margin:12px 0"><button class="btn main grow" id="addE" type="button">＋ Expense</button><button class="btn grow" id="addM" type="button">＋ Mileage</button></div>
+<h2>Tax-year summary</h2>
+<div class="card" id="sum"></div>
+<div class="row" style="margin:10px 0"><button class="btn" id="csv" type="button">Export for my accountant (CSV)</button></div>
+<h2>Entries</h2>
+<div id="list"></div>
+</div>
+</main></div>
+<script src="app.js"></script>
+<script>
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc, p2 = n => Math.round((+n || 0) * 100) / 100;
+if (!T.isPro()) {
+  $('lock').hidden = false; $('lock').innerHTML = '<b>Expenses and mileage</b> <span class="pill pro">Pro</span><p class="muted">Log receipts and business miles, link them to jobs so profit is right, and get a tax-year summary to hand to your accountant.</p><a class="btn" href="pro.html?from=expenses.html">See what Pro adds</a>';
+} else { $('wrap').hidden = false; start(); }
+
+function start() {
+  let ty = T.taxYear();
+  const years = () => { const now = T.taxYear(), prev = T.taxYear(now.start - 864e5); return [now, prev]; };
+  const inYear = t => t >= ty.start && t < ty.end;
+  function draw() {
+    $('yrs').innerHTML = years().map(y => `<button class="chip" type="button" role="radio" data-y="${y.start}" aria-pressed="${y.start === ty.start}" aria-checked="${y.start === ty.start}">${y.label}</button>`).join('');
+    const d = T.data(), ev = T.expValues(), list = T.expenses().filter(e => inYear(e.at)).sort((a, b) => b.at - a.at);
+    const by = {}; list.forEach(e => { by[e.kind] = p2((by[e.kind] || 0) + ev[e.id]); });
+    const jobCosts = d.jobs.reduce((t, j) => t + (j.costs || []).filter(c => inYear(c.at)).reduce((u, c) => u + (+c.amt || 0), 0), 0);
+    const exp = p2(Object.values(by).reduce((t, v) => t + v, 0)), costs = p2(exp + jobCosts);
+    const billed = p2(d.invoices.filter(i => i.sent && inYear(i.sent)).reduce((t, i) => t + (+i.subtotal || 0), 0));
+    const received = p2(d.invoices.reduce((t, i) => t + (i.payments || []).filter(p => inYear(p.at)).reduce((u, p) => u + (+p.amt || 0), 0), 0));
+    const miles = list.filter(e => e.kind === 'Mileage').reduce((t, e) => t + (+e.miles || 0), 0);
+    $('sum').innerHTML = `<div class="prow2"><span>Invoiced, before VAT</span><b>${T.gbp(billed)}</b></div><div class="prow2"><span>Payments received</span><b>${T.gbp(received)}</b></div>
+<div class="prow2"><span>Costs on jobs</span><b>${T.gbp(jobCosts)}</b></div>
+${T.EXP_KINDS.filter(k => by[k]).map(k => `<div class="prow2 muted" style="padding-top:0"><span>· ${k}${k === 'Mileage' ? ' (' + miles.toLocaleString('en-GB') + ' miles)' : ''}</span><span>${T.gbp(by[k])}</span></div>`).join('')}
+<div class="prow2 t"><span>Total costs</span><b>${T.gbp(costs)}</b></div>
+<p class="muted" style="margin:10px 0 0;font-size:13px">Tax year ${ty.label} (6 April to 5 April). A summary of what you have entered, for your accountant. It is not tax advice. Payments are shown as received, including any VAT. Mileage uses the HMRC simplified rates for cars and vans: ${T.MILE.first * 100}p a mile for the first ${T.MILE.limit.toLocaleString('en-GB')} miles of the tax year (${T.MILE.firstBefore * 100}p before 6 April 2026), then ${T.MILE.over * 100}p. Check gov.uk for the current rates.</p>`;
+    $('list').innerHTML = list.length ? list.map(e => { const j = e.jobId && T.job(e.jobId); return `<div class="card"><div class="row between"><b>${esc(e.kind)}${e.kind === 'Mileage' ? ' · ' + (+e.miles).toLocaleString('en-GB') + ' miles' : ''}</b><b>${T.gbp(ev[e.id])}</b></div><div class="muted">${esc(T.day(e.at))}${e.note ? ' · ' + esc(e.note) : ''}${j ? ' · ' + esc(T.jobTitle(j)) : ''}${e.rec ? ' · receipt saved' : ''}</div><div class="row" style="margin-top:6px">${e.rec ? `<button class="btn small" type="button" data-rc="${esc(e.id)}">View receipt</button>` : ''}<button class="btn small" type="button" data-rm="${esc(e.id)}">Delete</button></div></div>`; }).join('')
+      : '<div class="empty"><p style="margin:0">Nothing logged for this tax year yet.</p></div>';
+  }
+  $('yrs').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; ty = years().find(y => y.start === +b.dataset.y); draw(); });
+  $('list').addEventListener('click', async e => {
+    const rm = e.target.closest('[data-rm]'), rc = e.target.closest('[data-rc]');
+    if (rm) { if (!confirm('Delete this entry?')) return; const id = rm.dataset.rm; T.data().expenses = T.expenses().filter(x => x.id !== id); T.save(); draw(); }
+    if (rc) { const ps = await T.photoList('exp-' + rc.dataset.rc); if (!ps.length) return UI.toast('No receipt found'); const u = URL.createObjectURL(ps[0].blob); const d = UI.sheet(`<h3>Receipt</h3><img alt="Receipt" src="${u}" style="width:100%;border-radius:8px"><div class="row" style="margin-top:10px"><button class="btn" id="rx" type="button">Close</button></div>`); d.querySelector('#rx').onclick = () => d.close(); }
+  });
+  const jobOpts = () => '<option value="">Not for a particular job</option>' + T.data().jobs.slice().sort((a, b) => b.updated - a.updated).map(j => `<option value="${esc(j.id)}">${esc(T.jobTitle(j))}</option>`).join('');
+  const today = () => new Date().toISOString().slice(0, 10), dayMs = v => { const t = new Date(v + 'T12:00:00').getTime(); return isFinite(t) ? t : Date.now(); };
+  function openAdd(mile) {
+    let kind = mile ? 'Mileage' : 'Materials';
+    const d = UI.sheet(`<h3>${mile ? 'Add mileage' : 'Add an expense'}</h3>
+${mile ? '' : `<div class="chips" id="ek" role="radiogroup" aria-label="Kind">${T.EXP_KINDS.filter(k => k !== 'Mileage').map(k => `<button class="chip" type="button" role="radio" data-k="${k}" aria-pressed="${k === kind}" aria-checked="${k === kind}">${k}</button>`).join('')}</div>`}
+<label class="f">${mile ? 'Journey (from and to)' : 'What for'}<input id="en" type="text" autocomplete="off"></label>
+${mile ? '<label class="f">Miles<input id="em" type="number" inputmode="decimal" min="0" step="0.1"></label><p class="muted" id="ev" style="margin:-4px 0 8px"></p>' : '<label class="f">Amount (£)<input id="ea" type="number" inputmode="decimal" min="0" step="0.01"></label>'}
+<label class="f">Date<input id="ed" type="date" value="${today()}"></label>
+<label class="f">For which job<select id="ej">${jobOpts()}</select></label>
+${mile ? '' : '<label class="f">Receipt photo (optional)<input id="er" type="file" accept="image/*" capture="environment"></label>'}
+<div class="row"><button class="btn main grow" id="eok" type="button">Save</button><button class="btn" id="eno" type="button">Cancel</button></div>`);
+    const kk = d.querySelector('#ek'); if (kk) kk.addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; d.querySelectorAll('#ek .chip').forEach(x => { x.setAttribute('aria-pressed', x === b); x.setAttribute('aria-checked', x === b); }); });
+    const prev = () => { const m = +d.querySelector('#em').value || 0, tmp = {id: '__t', at: dayMs(d.querySelector('#ed').value), kind: 'Mileage', miles: m}; T.expenses().push(tmp); const v = T.expValues()['__t']; T.expenses().pop(); d.querySelector('#ev').textContent = m ? 'Worth ' + T.gbp(v) + ' at the HMRC simplified rate.' : ''; };
+    if (mile) { d.querySelector('#em').addEventListener('input', prev); d.querySelector('#ed').addEventListener('change', prev); }
+    d.querySelector('#eno').onclick = () => d.close();
+    d.querySelector('#eok').onclick = async () => {
+      const e = {id: T.uid(), at: dayMs(d.querySelector('#ed').value), kind, note: d.querySelector('#en').value.trim(), jobId: d.querySelector('#ej').value};
+      if (mile) { e.miles = Math.round((+d.querySelector('#em').value || 0) * 10) / 10; if (!(e.miles > 0)) return UI.toast('Enter the miles'); }
+      else { e.amt = p2(+d.querySelector('#ea').value); if (!(e.amt > 0)) return UI.toast('Enter the amount'); const f = d.querySelector('#er').files[0]; if (f) { try { await T.photoAdd('exp-' + e.id, f, 'During'); e.rec = true; } catch (err) { UI.toast('The receipt photo could not be saved'); } } }
+      T.expenses().push(e); T.save(); d.close(); draw();
+    };
+  }
+  $('addE').onclick = () => openAdd(false); $('addM').onclick = () => openAdd(true);
+  $('csv').onclick = async () => {
+    const d = T.data(), ev = T.expValues(), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', rows = [['Date', 'Type', 'Description', 'Job', 'Amount GBP']];
+    const day = t => new Date(t).toISOString().slice(0, 10);
+    T.expenses().filter(e => inYear(e.at)).forEach(e => rows.push([day(e.at), e.kind, (e.kind === 'Mileage' ? e.miles + ' miles. ' : '') + (e.note || ''), e.jobId && T.job(e.jobId) ? T.jobTitle(T.job(e.jobId)) : '', ev[e.id].toFixed(2)]));
+    d.jobs.forEach(j => (j.costs || []).filter(c => inYear(c.at)).forEach(c => rows.push([day(c.at), 'Job cost: ' + c.kind, c.note || '', T.jobTitle(j), (+c.amt).toFixed(2)])));
+    d.invoices.forEach(i => (i.payments || []).filter(p => inYear(p.at)).forEach(p => rows.push([day(p.at), 'Payment received', i.number + ' ' + ((i.customer && i.customer.name) || ''), i.title || '', (+p.amt).toFixed(2)])));
+    rows.sort((a, b) => a === rows[0] ? -1 : b === rows[0] ? 1 : a[0].localeCompare(b[0]));
+    const text = rows.map(r => r.map(q).join(',')).join('\n'), name = 'trade-tools-' + ty.label.replace('/', '-') + '.csv';
+    if (T.native) { try { await T.plug('Share').share({title: name, text}); } catch (e) {} return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'})); a.download = name; a.click();
+  };
+  draw();
+}
+</script>
+</body>
+</html>

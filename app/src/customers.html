@@ -23,17 +23,25 @@ const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
 function draw() {
   const cs = T.data().customers.slice().sort((a, b) => a.name.localeCompare(b.name));
   $('empty').hidden = cs.length > 0;
-  $('list').innerHTML = cs.map(c => { const n = T.data().jobs.filter(j => j.customerId === c.id).length;
-    return `<a class="card link" href="#" data-id="${esc(c.id)}"><b>${esc(c.name || 'Unnamed')}</b><div class="muted">${[c.phone, c.email, n + (n === 1 ? ' job' : ' jobs')].filter(Boolean).map(esc).join(' · ')}</div></a>`; }).join('');
+  $('list').innerHTML = cs.map(c => { const n = T.data().jobs.filter(j => j.customerId === c.id).length, h = T.isPro() ? hist(c) : null;
+    return `<a class="card link" href="#" data-id="${esc(c.id)}"><b>${esc(c.name || 'Unnamed')}</b><div class="muted">${[c.phone, c.email, n + (n === 1 ? ' job' : ' jobs'), h && h.billed ? 'billed ' + T.gbp(h.billed) : '', h && h.owed ? 'owes ' + T.gbp(h.owed) : ''].filter(Boolean).map(esc).join(' · ')}</div></a>`; }).join('');
+}
+/* what a customer has been billed and still owes (Pro) */
+function hist(c) {
+  const d = T.data(), jobs = d.jobs.filter(j => j.customerId === c.id), ids = jobs.map(j => j.id), invs = d.invoices.filter(i => ids.includes(i.jobId) && (i.sent || T.invPaid(i) > 0));
+  return {jobs, billed: Math.round(invs.reduce((t, i) => t + (+i.total || 0), 0) * 100) / 100, owed: Math.round(invs.reduce((t, i) => t + T.invBalance(i), 0) * 100) / 100};
 }
 function edit(c) {
+  const h = c && T.isPro() ? hist(c) : null;
   const d = UI.sheet(`<h3>${c ? 'Edit customer' : 'New customer'}</h3>
 <label class="f">Name<input id="cn" type="text" value="${esc(c && c.name)}" autocomplete="off"></label>
 <label class="f">Phone<input id="cp" type="tel" value="${esc(c && c.phone)}" autocomplete="off"></label>
 <label class="f">Email<input id="ce" type="email" value="${esc(c && c.email)}" autocomplete="off"></label>
 <label class="f">Address<input id="ca" type="text" value="${esc(c && c.address)}" autocomplete="off"></label>
+${c ? (h ? `<div class="card" style="margin:6px 0 12px"><b>History</b><div class="prow2"><span>Billed so far</span><b>${T.gbp(h.billed)}</b></div><div class="prow2"><span>Still owed</span><b class="${h.owed ? 'bad' : ''}">${T.gbp(h.owed)}</b></div>${h.jobs.map(j => `<div class="row" style="margin-top:6px;align-items:center"><a class="grow" href="job.html?id=${encodeURIComponent(j.id)}">${esc(T.jobTitle(j))}<br><small class="muted">${esc(j.status || '')}</small></a><button class="btn small" type="button" data-again="${esc(j.id)}">Do again</button></div>`).join('')}</div>` : '<p class="muted" style="margin:4px 0 10px">Pro shows everything you have done for a customer, what they owe, and lets you repeat a job. <a href="pro.html?from=customers.html">See Pro</a></p>') : ''}
 <div class="row"><button class="btn main grow" id="ok" type="button">Save</button>${c ? '<button class="btn danger" id="rm" type="button">Delete</button>' : ''}<button class="btn" id="no" type="button">Cancel</button></div>`);
   d.querySelector('#no').onclick = () => d.close();
+  d.addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const nj = T.duplicateJob(b.dataset.again); if (nj) location.href = 'job.html?id=' + encodeURIComponent(nj.id); });
   d.querySelector('#ok').onclick = () => {
     const v = {name: d.querySelector('#cn').value.trim(), phone: d.querySelector('#cp').value.trim(), email: d.querySelector('#ce').value.trim(), address: d.querySelector('#ca').value.trim()};
     if (!v.name) { d.querySelector('#cn').focus(); return; }

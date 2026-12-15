@@ -16,6 +16,7 @@
 <div class="card doc" id="doc" style="padding:18px"></div>
 <div class="noprint">
 <div class="row" style="margin:6px 0 14px"><button class="btn main grow" id="pdf" type="button">Send as PDF</button><button class="btn" id="txt" type="button">Send as text</button></div>
+<div class="row" style="margin:0 0 14px"><button class="btn" id="tpl" type="button">Save as a template <span class="pill pro" style="margin-left:6px">Pro</span></button><button class="btn" id="nudge" type="button" hidden>Follow up <span class="pill pro" style="margin-left:6px">Pro</span></button></div>
 <h2>Customer sign-off</h2>
 <div class="card" id="sign"></div>
 <h2>Status</h2>
@@ -68,7 +69,7 @@ function head() {
   $('stBtns').innerHTML = ['Draft', 'Sent', 'Accepted', 'Declined'].map(s => `<button class="btn small ${q.status === s ? 'main' : ''}" data-st="${s}" type="button">${s === 'Sent' ? 'Mark as sent' : s === 'Accepted' ? 'Customer accepted' : s === 'Declined' ? 'Customer declined' : 'Draft'}</button>`).join('');
 }
 function setStatus(s, keepSign) {
-  q.status = s;
+  q.status = s; if (s === 'Sent') q.sentAt = Date.now();
   if (!keepSign) { q.signedBy = ''; q.sig = ''; q.via = ''; q.decided = 0; }
   if (job) {
     if (s === 'Accepted' && ['Enquiry', 'Estimating', 'Quoted'].includes(job.status)) job.status = 'Approved';
@@ -89,7 +90,7 @@ function drawSign() {
   }
   UI.signPad($('sign'), {name: q.customer.name, approve: 'Accept quote', onDone: r => {
     setStatus(r.status === 'Approved' ? 'Accepted' : 'Declined', true);
-    q.signedBy = r.name; q.sig = r.sig; q.via = r.via; q.decided = Date.now(); T.save(); head(); drawEdit();
+    q.signedBy = r.name; q.sig = r.sig; q.via = r.via; q.decided = Date.now(); T.save(); T.sealDoc(q); head(); drawEdit();
     UI.toast(r.status === 'Approved' ? 'Quote accepted' : 'Marked as declined');
   }});
 }
@@ -131,6 +132,28 @@ $('txt').onclick = async () => {
   try { await navigator.clipboard.writeText(textQuote()); UI.toast('Quote text copied'); } catch (e) { UI.toast('Copy blocked here'); }
 };
 head(); drawEdit();
+
+/* template and follow-up (Pro) */
+$('tpl').onclick = () => {
+  if (!T.isPro()) { UI.proSheet('Quote templates', 'Save any quote as a template, such as "Loft boarding, 20 m²", and start a new quote from it in two taps.'); return; }
+  const d = UI.sheet(`<h3>Save as a template</h3><label class="f">Template name<input id="tn" type="text" value="${esc(q.title || '')}" autocomplete="off"></label><div class="row"><button class="btn main grow" id="tok" type="button">Save</button><button class="btn" id="tno" type="button">Cancel</button></div>`);
+  d.querySelector('#tno').onclick = () => d.close();
+  d.querySelector('#tok').onclick = () => {
+    const name = d.querySelector('#tn').value.trim(); if (!name) { UI.toast('Give it a name'); return; }
+    T.templates().unshift({id: T.uid(), name, at: Date.now(), scope: q.scope || '', vatOn: q.vatOn, items: JSON.parse(JSON.stringify(q.items.filter(i => i.d || +i.price || +i.amt)))});
+    T.save(); d.close(); UI.toast('Template saved');
+  };
+};
+const nb = $('nudge'); nb.hidden = !(q.status === 'Sent' && q.sentAt && Date.now() - q.sentAt >= 3 * 864e5);
+nb.onclick = () => {
+  if (!T.isPro()) { UI.proSheet('Quote follow-up', 'Quotes that have had no answer for a few days are listed for you, with a polite message ready to send.'); return; }
+  const text = T.quoteNudge(q), c = q.customer || {};
+  const d = UI.sheet(`<h3>Follow up ${esc(q.number)}</h3><textarea id="nt" rows="8" style="width:100%">${esc(text)}</textarea><div class="row" style="margin-top:8px"><button class="btn main grow" id="nsh" type="button">${T.native ? 'Share' : 'Copy'}</button>${c.phone ? `<a class="btn" id="nsm" href="sms:${esc(c.phone)}">Text</a>` : ''}<button class="btn" id="nno" type="button">Close</button></div>`);
+  d.querySelector('#nno').onclick = () => d.close();
+  const done = () => { q.chased = (q.chased || []).concat([Date.now()]); T.save(); };
+  d.querySelector('#nsh').onclick = async () => { await UI.sendText(q.number + ' follow-up', d.querySelector('#nt').value, 'Message copied'); done(); };
+  const sm = d.querySelector('#nsm'); if (sm) sm.addEventListener('click', ev => { ev.preventDefault(); done(); location.href = 'sms:' + c.phone + '?&body=' + encodeURIComponent(d.querySelector('#nt').value); });
+};
 
 </script>
 </body>

@@ -53,8 +53,12 @@
 <h2>Profit</h2>
 <div id="profCard"></div>
 
+<h2>Records</h2>
+<div id="recCard"></div>
+
 <h2>Quotes</h2>
 <div id="quotes"></div>
+<div id="tplRow"></div>
 
 <h2>Invoices</h2>
 <p class="muted" id="invSum" style="margin:-4px 4px 10px"></p>
@@ -265,6 +269,29 @@ $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
   if (confirm(`Delete “${T.jobTitle(job)}” with its quotes, invoices and photos? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
+/* records and templates (Pro) */
+function drawRecords() {
+  $('recCard').innerHTML = `<div class="card"><p class="muted" style="margin:0 0 10px">Everything about this job in one document: the quote, signed extras, dated photos and payments. Send it with the final invoice, or keep it in case of a dispute.</p>
+<div class="row"><a class="btn small main" id="recFull" href="${T.isPro() && job ? 'proof.html?id=' + encodeURIComponent(job.id) : '#'}">Job record</a><a class="btn small" id="recPh" href="${T.isPro() && job ? 'proof.html?mode=photos&id=' + encodeURIComponent(job.id) : '#'}">Photo report</a>${T.isPro() ? '' : '<span class="pill pro">Pro</span>'}</div></div>`;
+  $('tplRow').innerHTML = `<button class="btn" id="fromTpl" type="button" style="margin-top:8px">Start from a template${T.isPro() ? '' : ' <span class="pill pro" style="margin-left:6px">Pro</span>'}</button>`;
+}
+$('recCard').addEventListener('click', e => {
+  const a = e.target.closest('#recFull,#recPh'); if (!a || T.isPro()) return; e.preventDefault();
+  UI.proSheet(a.id === 'recFull' ? 'Job record' : 'Photo report', 'One document with the quote, signed extras, dated photos and payments for a job. Useful with the final invoice or if there is ever a dispute.');
+});
+$('tplRow').addEventListener('click', e => {
+  if (e.target.closest('#fromTpl') === null) return;
+  if (!T.isPro()) { UI.proSheet('Quote templates', 'Save any quote as a template and start a new quote from it in two taps.'); return; }
+  const ts = T.templates(); ensure();
+  if (!ts.length) { UI.sheet('<h3>No templates yet</h3><p class="muted">Open any quote and use Save as a template. It will be here next time.</p>'); return; }
+  const d = UI.sheet(`<h3>Start from a template</h3>${ts.map(t => `<div class="row" style="margin-bottom:8px"><button class="btn grow" type="button" data-t="${esc(t.id)}" style="text-align:left">${esc(t.name)}<br><small class="muted">${t.items.length} line${t.items.length === 1 ? '' : 's'}</small></button><button class="btn small" type="button" data-rt="${esc(t.id)}" aria-label="Delete template">✕</button></div>`).join('')}<button class="btn" id="tno" type="button">Close</button>`);
+  d.querySelector('#tno').onclick = () => d.close();
+  d.addEventListener('click', ev => {
+    const rt = ev.target.closest('[data-rt]'); if (rt) { T.data().templates = ts.filter(t => t.id !== rt.dataset.rt); T.save(); d.close(); UI.toast('Template deleted'); return; }
+    const b = ev.target.closest('[data-t]'); if (!b) return;
+    const q = T.quoteFromTemplate(job, ts.find(t => t.id === b.dataset.t)); d.close(); location.href = 'quote.html?id=' + encodeURIComponent(q.id);
+  });
+});
 /* profit (Pro) */
 function drawProfit() {
   const el = $('profCard');
@@ -296,7 +323,7 @@ $('profCard').addEventListener('click', e => {
     T.touch(job); d.close(); drawProfit();
   };
 });
-function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawCalcs(); drawProfit(); drawQuotes(); drawInvoices(); drawExtras(); }
+function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawCalcs(); drawProfit(); drawRecords(); drawQuotes(); drawInvoices(); drawExtras(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 

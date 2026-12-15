@@ -110,7 +110,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html', 'calc.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html', 'proof.html': 'jobs.html', 'expenses.html': 'business.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html', 'calc.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -339,6 +339,11 @@
     if (['Enquiry', 'Estimating'].includes(j.status)) j.status = 'Quoted';
     j.updated = Date.now(); T.save();
     return q;
+  };
+
+  T.quoteFromTemplate = (j, tpl) => {
+    const q = T.addToQuote(j, tpl.scope || '', tpl.items.map(l => Object.assign({}, l)));
+    q.vatOn = tpl.vatOn != null ? tpl.vatOn : q.vatOn; Object.assign(q, T.totals(q)); T.save(); return q;
   };
 
   /* ---------- invoices ---------- */
@@ -779,7 +784,8 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
 <div id="ipct"><label class="f">Percentage of the quote<input id="ip" type="number" inputmode="decimal" min="1" max="100" step="1" value="30"></label></div>
 <label class="f" id="ilb">What is it for?<input id="il" type="text" placeholder="e.g. First fix complete" autocomplete="off"></label>
 <p class="muted" id="ihint"></p>
-<div class="row"><button class="btn main grow" id="iok" type="button">Create invoice</button><button class="btn" id="ino" type="button">Cancel</button></div>`);
+<div class="row"><button class="btn main grow" id="iok" type="button">Create invoice</button><button class="btn" id="ino" type="button">Cancel</button></div>
+${q ? '<button class="btn" id="iplan" type="button" style="margin-top:8px;width:100%">Plan all the stages at once <span class="pill pro" style="margin-left:6px">Pro</span></button>' : ''}`);
     const k = sh.querySelector('#ik'), pct = sh.querySelector('#ip'), lab = sh.querySelector('#il'), hint = sh.querySelector('#ihint');
     const earlier = () => q ? d.invoices.filter(i => i.quoteId === q.id && (i.kind === 'deposit' || i.kind === 'stage')) : [];
     const sync = () => {
@@ -793,6 +799,14 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
     };
     k.addEventListener('change', sync); pct.addEventListener('input', sync); sync();
     sh.querySelector('#ino').onclick = () => sh.close();
+    const plan = sh.querySelector('#iplan');
+    if (plan) plan.onclick = () => {
+      if (!T.isPro()) { sh.close(); UI.proSheet('Stage planner', 'Pick a split such as 30% deposit, 40% stage and the balance, and every invoice is created in one go.'); return; }
+      sh.close();
+      const pl = UI.sheet(`<h3>Plan the stages</h3><p class="muted" style="margin-top:-6px">Creates draft invoices from ${esc(q.number)} (${T.gbp(q.subtotal)} before VAT). The final invoice takes off whatever you have billed.</p>${T.STAGE_PLANS.map((x, k) => `<button class="btn" type="button" data-pl="${k}" style="display:block;width:100%;text-align:left;margin-bottom:8px">${esc(x.n)}</button>`).join('')}<button class="btn" id="pno" type="button">Cancel</button>`);
+      pl.querySelector('#pno').onclick = () => pl.close();
+      pl.addEventListener('click', ev => { const b = ev.target.closest('[data-pl]'); if (!b) return; const made = T.planStages(job, q, T.STAGE_PLANS[+b.dataset.pl].p); pl.close(); sessionStorage.setItem('tt-toast', made.length + ' invoices created'); location.href = 'job.html?id=' + encodeURIComponent(job.id); });
+    };
     sh.querySelector('#iok').onclick = () => {
       const inv = T.makeInvoice(job, q, k.value, {pct: pct.value, label: lab.value.trim()});
       sh.close(); location.href = 'invoice.html?id=' + encodeURIComponent(inv.id);
@@ -820,7 +834,8 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
     const invs = d.invoices.filter(i => i.jobId === j.id && (i.sent || T.invPaid(i) > 0));
     const quoted = p2(qs.reduce((t, q) => t + (+q.subtotal || 0), 0)), invoiced = p2(invs.reduce((t, i) => t + (+i.subtotal || 0), 0));
     const by = {}; (j.costs || []).forEach(c => { by[c.kind] = p2((by[c.kind] || 0) + (+c.amt || 0)); });
-    const costs = p2((j.costs || []).reduce((t, c) => t + (+c.amt || 0), 0)), base = invoiced > 0 ? invoiced : quoted;
+    const ev = T.expValues(); T.expenses().filter(e => e.jobId === j.id).forEach(e => { const k = e.kind === 'Mileage' ? 'Other' : e.kind === 'Materials' ? 'Materials' : 'Other'; by[k] = p2((by[k] || 0) + ev[e.id]); });
+    const costs = p2(Object.keys(by).reduce((t, k) => t + by[k], 0)), base = invoiced > 0 ? invoiced : quoted;
     return {quoted, invoiced, costs, by, base, basis: invoiced > 0 ? 'invoiced' : quoted > 0 ? 'quoted' : '', profit: p2(base - costs), margin: base > 0 && costs > 0 ? Math.round((base - costs) / base * 1000) / 10 : null};
   };
   /* the chase list: sent invoices that are overdue or due within three days, and which message to send next */
@@ -830,6 +845,77 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
   T.chaseLast = i => (i.chased || []).length ? i.chased[i.chased.length - 1] : null;
   const TONE = {soon: 'Reminder before it is due', friendly: 'Friendly reminder', firm: 'Firm reminder', final: 'Final reminder'};
   T.toneName = t => TONE[t] || 'Reminder';
+  /* ---------- Pro, part two: records, reminders, templates, expenses ---------- */
+  const DAY = 864e5, at8 = t => { const d = new Date(t); d.setHours(8, 0, 0, 0); return d.getTime(); };
+  T.expenses = () => { const d = T.data(); if (!Array.isArray(d.expenses)) d.expenses = []; return d.expenses; };
+  T.templates = () => { const d = T.data(); if (!Array.isArray(d.templates)) d.templates = []; return d.templates; };
+  /* UK tax year runs 6 April to 5 April */
+  T.taxYear = t => {
+    t = t || Date.now(); const y = new Date(t).getFullYear(), sy = t >= new Date(y, 3, 6).getTime() ? y : y - 1;
+    return {start: new Date(sy, 3, 6).getTime(), end: new Date(sy + 1, 3, 6).getTime(), label: sy + '/' + String(sy + 1).slice(2)};
+  };
+  /* mileage: simplified expenses for cars and vans, per HMRC (gov.uk/simpler-income-tax-simplified-expenses/vehicles) */
+  T.MILE = {first: 0.55, firstBefore: 0.45, over: 0.25, limit: 10000, change: new Date(2026, 3, 6).getTime()};
+  T.EXP_KINDS = ['Mileage', 'Materials', 'Fuel', 'Tools', 'Other'];
+  /* what each expense is worth in pounds; mileage depends on miles already claimed in that tax year */
+  T.expValues = () => {
+    const out = {}, miles = {}, M = T.MILE;
+    T.expenses().slice().sort((a, b) => a.at - b.at).forEach(e => {
+      if (e.kind !== 'Mileage') { out[e.id] = p2(+e.amt || 0); return; }
+      const ty = T.taxYear(e.at).label, done = miles[ty] || 0, m = +e.miles || 0, rate = e.at >= M.change ? M.first : M.firstBefore;
+      const low = Math.max(0, Math.min(m, M.limit - done)), high = m - low;
+      out[e.id] = p2(low * rate + high * M.over); miles[ty] = done + m;
+    });
+    return out;
+  };
+  /* tamper-evident fingerprint of a signed quote or extra-work form (stays on the phone) */
+  T.sealText = d => JSON.stringify([d.number || d.no || '', (d.customer && d.customer.name) || '', (d.items || d.lines || []).map(l => [l.d, l.qty, l.unit, l.price, l.amt]), d.subtotal, d.total, d.signedBy || '', d.decided || 0, d.sig || '']);
+  T.seal = async d => {
+    try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(T.sealText(d))); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; }
+  };
+  T.sealDoc = d => T.seal(d).then(h => { d.seal = h; T.save(); });
+  T.sealState = async d => !d.seal ? 'none' : (await T.seal(d)) === d.seal ? 'ok' : 'changed';
+  /* quotes sent and waiting for an answer */
+  T.followUps = (now) => { now = now || Date.now(); return T.data().quotes.filter(q => q.status === 'Sent' && q.sentAt && now - q.sentAt >= 3 * DAY).sort((a, b) => a.sentAt - b.sentAt); };
+  T.quoteNudge = q => {
+    const p = T.data().profile, c = q.customer || {}, n = Math.floor((Date.now() - q.sentAt) / DAY);
+    return `Hi ${(c.name || '').split(' ')[0] || 'there'}, just checking you got my quote ${q.number} for ${T.gbp(q.total)}${q.title ? ' (' + q.title + ')' : ''} that I sent ${n} days ago. Happy to go through it or change anything. Let me know if you'd like to go ahead.\n\nThanks,\n${p.business || p.name || ''}`.trim();
+  };
+  /* the notifications the phone should have waiting: due dates, late invoices and quotes with no answer */
+  T.reminderPlan = now => {
+    now = now || Date.now(); const out = [], d = T.data();
+    d.invoices.filter(i => i.sent && T.invBalance(i) > 0.004).forEach(i => {
+      const who = (i.customer && i.customer.name) || i.title || 'a customer';
+      [[0, 'due today'], [1, 'is 1 day late'], [7, 'is a week late'], [14, 'is two weeks late']].forEach(([k, w]) => {
+        const at = at8(i.due) + k * DAY; if (at > now) out.push({key: 'i' + i.id + k, at, title: 'Money to chase', body: `${i.number} for ${who}, ${T.gbp(T.invBalance(i))}, ${w}. Tap to send a reminder.`});
+      });
+    });
+    d.quotes.filter(q => q.status === 'Sent' && q.sentAt).forEach(q => [3, 7].forEach(k => {
+      const at = at8(q.sentAt) + k * DAY; if (at > now) out.push({key: 'q' + q.id + k, at, title: 'Quote waiting', body: `${((q.customer && q.customer.name) || 'A customer')} hasn't answered quote ${q.number} (${T.gbp(q.total)}) yet. Tap to follow up.`});
+    }));
+    return out.sort((a, b) => a.at - b.at).slice(0, 60); /* iPhones keep at most 64 */
+  };
+  const hash = s => { let h = 5381; for (let k = 0; k < s.length; k++) h = ((h << 5) + h + s.charCodeAt(k)) | 0; return Math.abs(h) % 2147483000 + 1; };
+  T.syncReminders = async () => {
+    const pr = T.data().profile; if (!native || !pr.notify || !T.isPro()) return;
+    try {
+      const LN = plug('LocalNotifications'), pend = await LN.getPending();
+      if (pend.notifications && pend.notifications.length) await LN.cancel({notifications: pend.notifications.map(n => ({id: n.id}))});
+      const plan = T.reminderPlan(); if (plan.length) await LN.schedule({notifications: plan.map(p => ({id: hash(p.key), title: p.title, body: p.body, schedule: {at: new Date(p.at)}}))});
+    } catch (e) {}
+  };
+  T.notifyOn = async on => {
+    const pr = T.data().profile;
+    if (on) { try { const r = await plug('LocalNotifications').requestPermissions(); if (r.display !== 'granted') return false; } catch (e) { return false; } }
+    pr.notify = !!on; T.save();
+    if (!on) { try { const LN = plug('LocalNotifications'), pend = await LN.getPending(); if (pend.notifications.length) await LN.cancel({notifications: pend.notifications.map(n => ({id: n.id}))}); } catch (e) {} }
+    return true;
+  };
+  let syncT = 0; const baseSave = T.save;
+  T.save = function () { const r = baseSave.apply(this, arguments); clearTimeout(syncT); syncT = setTimeout(T.syncReminders, 2000); return r; };
+  /* split a quote into a deposit and stage invoices in one go; the final invoice is raised at the end */
+  T.STAGE_PLANS = [{n: '30% deposit, 40% stage, then the balance', p: [30, 40]}, {n: '50% deposit, then the balance', p: [50]}, {n: '25%, 25%, 25%, then the balance', p: [25, 25, 25]}, {n: '20%, 30%, 30%, then the balance', p: [20, 30, 30]}];
+  T.planStages = (job, q, pcts) => pcts.map((pc, k) => T.makeInvoice(job, q, k === 0 ? 'deposit' : 'stage', {pct: pc, label: k === 0 ? '' : 'Stage ' + k}));
   /* a locked feature: say what it is and offer the Pro page */
   UI.proSheet = (name, text) => {
     const d = UI.sheet(`<h3>${esc(name)}</h3><p>${esc(text || '')}</p><p class="muted">This is part of Trade Tools Pro. Everything you already use stays free.</p>

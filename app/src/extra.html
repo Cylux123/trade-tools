@@ -73,7 +73,7 @@ function drawSign() {
     return;
   }
   UI.signPad($('sign'), {name: x.customer.name, approve: 'Approve', onDone: r => {
-    x.status = r.status; x.decided = Date.now(); x.signedBy = r.name; x.via = r.via; x.sig = r.sig; save(); head(); drawEdit();
+    x.status = r.status; x.decided = Date.now(); x.signedBy = r.name; x.via = r.via; x.sig = r.sig; save(); T.sealDoc(x); head(); drawEdit();
     UI.toast(r.status === 'Approved' ? 'Approved' : 'Marked as declined');
   }});
 }

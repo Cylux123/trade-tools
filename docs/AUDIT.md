@@ -126,3 +126,12 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 - **Before App Store submission:** the 14-day trial here is a LOCAL PREVIEW and can be reset by clearing data. Real subscriptions need StoreKit (e.g. RevenueCat Capacitor plugin) providing `window.TTStore {buy, restore}`; the preview trial switches itself off when that exists. Owner must enrol in the Apple Developer Program and create the subscription products. Also needed: privacy policy page, terms link on the Pro screen.
 - Risk: backup with photos is one large text file; sharing it from the iPhone app via the text Share sheet is untested and may fail with many photos (needs a Filesystem plugin).
 - Risk: profit only counts costs the user enters; totals use only jobs with costs entered.
+
+## Pro batch 2 (15 Dec 2026)
+Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.sentAt`, `T.followUps`), phone reminders (`T.reminderPlan`, `T.syncReminders`, `@capacitor/local-notifications`, switch in Profile), signed-record fingerprints (`T.seal*`, SHA-256 of the signed content, stored on the phone), job record and photo report (`proof.html`), quote templates, repeat customers, cash flow, expenses and mileage (`expenses.html`, HMRC simplified rates: 55p first 10,000 miles from 6 Apr 2026, 45p before, 25p after; source gov.uk/simpler-income-tax-simplified-expenses/vehicles), tax-year summary + CSV, stage planner. Linked expenses feed job profit.
+- Tests: `e2e_pro2.py` (53 checks, desktop Chromium).
+- NOT tested on a real iPhone: local notifications (permission, scheduling, the 64-pending cap is handled by capping at 60), PDF of the job record with photos, CSV/Share sheet. The plugin needs `npx cap sync ios` (done by the Mac workflow).
+- Fingerprint wording: it shows a signed form was not edited on this phone after signing. It is not a legal e-signature service and can't stop someone who edits the stored data directly.
+- Mileage rates change; the next change announced is 25p to 35p over 10,000 miles from 6 Apr 2027 (MoneySavingExpert). Update `T.MILE` then.
+- Tapping a notification does not yet open the invoice (it just opens the app).
+- Tax summary is a list of what the user entered, not tax advice; payments are shown including VAT.

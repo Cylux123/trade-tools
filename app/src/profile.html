@@ -32,6 +32,8 @@
 </div>
 <a class="card link row" href="prices.html"><span class="grow"><b>My prices</b><br><span class="muted">Materials and rates you use, to add to quotes in a tap</span></span>›</a>
 <a class="card link row" href="guide.html"><span class="grow"><b>How it works</b><br><span class="muted">The five steps, with pictures</span></span>›</a>
+<h2>Reminders</h2>
+<div class="card" id="notif"></div>
 <h2>Your documents</h2>
 <div class="card" id="brand"></div>
 <h2>Look</h2>
@@ -124,7 +126,21 @@ $('expf').onclick = async () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click();
   } catch (err) { alert('The backup could not be made. ' + (err && err.message || '')); }
 };
-drawPlan(); drawBrand();
+
+/* phone reminders (Pro, in the iPhone app) */
+function drawNotif() {
+  const on = !!p.notify && T.isPro();
+  $('notif').innerHTML = `<div class="row between" style="align-items:center"><span><b>Chase reminders</b> ${T.isPro() ? '' : '<span class="pill pro">Pro</span>'}<br><span class="muted">A nudge at 8am when an invoice is due or late, or a quote has had no answer.</span></span><button class="btn small ${on ? 'main' : ''}" id="nt" type="button" aria-pressed="${on}">${on ? 'On' : 'Off'}</button></div>${T.native ? '' : '<p class="muted" style="margin:8px 0 0;font-size:13px">Reminders work in the iPhone app.</p>'}`;
+}
+$('notif').addEventListener('click', async e => {
+  if (e.target.id !== 'nt') return;
+  if (!T.isPro()) { UI.proSheet('Chase reminders', 'Your phone nudges you at 8am when an invoice is due or late, or a quote has had no answer, so nothing slips.'); return; }
+  if (!T.native) { UI.toast('Reminders work in the iPhone app'); return; }
+  const turnOn = !p.notify, ok = await T.notifyOn(turnOn);
+  if (!ok) UI.toast('Allow notifications in Settings to turn this on'); else { UI.toast(turnOn ? 'Reminders on' : 'Reminders off'); if (turnOn) T.syncReminders(); }
+  drawNotif();
+});
+drawPlan(); drawBrand(); drawNotif();
 
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async e => {

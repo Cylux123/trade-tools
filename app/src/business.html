@@ -15,6 +15,8 @@
 <div class="stats"><div class="stat"><b id="sOwed">£0</b><span id="sOwedL">Owed to you</span></div><div class="stat"><b id="sLate">£0</b><span id="sLateL">Overdue</span></div>
 <div class="stat"><b id="sOut">£0</b><span id="sOutL">Quotes out</span></div><div class="stat"><b id="sAcc">£0</b><span id="sAccL">Accepted</span></div></div>
 <div id="chase"></div>
+<div id="follow"></div>
+<div id="cash"></div>
 <a class="card link row" href="customers.html"><span class="grow"><b>Customers</b><br><span class="muted" id="cc"></span></span>›</a>
 <h2>Invoices</h2>
 <div id="ilist"></div>
@@ -24,6 +26,7 @@
 <div class="empty" id="empty" hidden><div class="art small" data-art="empty-quotes"></div><p>No quotes yet. Plan a wall in a job, then tap <b>Create quote</b>.</p></div>
 <h2>Profit</h2>
 <div id="profit"></div>
+<a class="card link row" href="expenses.html"><span class="grow"><b>Expenses and mileage</b> <span class="pill pro">Pro</span><br><span class="muted">Receipts, miles and your tax-year summary</span></span>›</a>
 </main></div>
 <script src="art.js"></script>
 <script src="app.js"></script>
@@ -61,6 +64,18 @@ else {
   $('profit').innerHTML = rows.length ? (costed.length ? `<div class="card"><div class="prow2"><span>Billed or quoted, before VAT</span><b>${T.gbp(tb)}</b></div><div class="prow2"><span>Costs entered</span><b>${T.gbp(tc)}</b></div><div class="prow2 t"><span>Profit${tb > 0 ? ' · ' + Math.round(tp / tb * 1000) / 10 + '%' : ''}</span><b class="${tp < 0 ? 'bad' : 'good'}">${T.gbp(tp)}</b></div><p class="muted" style="margin:8px 0 0;font-size:13px">Counts the ${n(costed, 'job')} where you have entered costs.</p></div>` : '')
     + rows.map(r => `<a class="card link" href="job.html?id=${encodeURIComponent(r.j.id)}"><div class="row between"><b>${esc(T.jobTitle(r.j))}</b><b class="${r.m.profit < 0 ? 'bad' : ''}">${r.m.costs > 0 ? T.gbp(r.m.profit) : 'No costs yet'}</b></div><div class="muted">${r.m.base > 0 ? (r.m.basis === 'invoiced' ? 'Invoiced ' : 'Quoted ') + T.gbp(r.m.base) : 'Nothing quoted'}${r.m.costs > 0 ? ' · costs ' + T.gbp(r.m.costs) : ''}${r.m.margin != null ? ' · ' + r.m.margin + '%' : ''}</div></a>`).join('')
     : '<div class="empty"><p style="margin:0">Add costs to a job and its profit shows here. Open a job and use the Profit card.</p></div>';
+}
+
+/* quotes waiting for an answer, and cash flow (Pro) */
+const fu = T.followUps();
+if (fu.length && !T.isPro()) $('follow').innerHTML = UIx.lockCard('Quotes waiting', `${n(fu, 'quote')} sent with no answer for 3 days or more. Pro lists them with a polite follow-up ready to send.`);
+else if (fu.length) $('follow').innerHTML = `<div class="card"><div class="row between"><b>Quotes waiting</b><span class="pill">${fu.length}</span></div>` + fu.map(q => `<a class="prow2" href="quote.html?id=${encodeURIComponent(q.id)}" style="text-decoration:none;color:inherit;align-items:center"><span><b>${esc((q.customer && q.customer.name) || q.title)}</b> · ${esc(q.number)}<br><small class="muted">Sent ${Math.floor((Date.now() - q.sentAt) / 864e5)} days ago${(q.chased || []).length ? ' · last followed up ' + ago(q.chased[q.chased.length - 1]) : ''}</small></span><b>${T.gbp(q.total)} ›</b></a>`).join('') + '</div>';
+if (!T.isPro()) $('cash').innerHTML = UIx.lockCard('Cash flow', 'See what is due this week and next, what is late, and what you have been paid this month.');
+else {
+  const now = Date.now(), open = d.invoices.filter(i => i.sent && T.invBalance(i) > 0.004), sum = f => Math.round(open.filter(f).reduce((t, i) => t + T.invBalance(i), 0) * 100) / 100;
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const recd = Math.round(d.invoices.reduce((t, i) => t + (i.payments || []).filter(p => p.at >= m0.getTime()).reduce((u, p) => u + (+p.amt || 0), 0), 0) * 100) / 100;
+  $('cash').innerHTML = `<div class="card"><b>Cash flow</b><div class="prow2" style="margin-top:6px"><span>Late now</span><b class="${sum(i => i.due < now) ? 'bad' : ''}">${T.gbp(sum(i => i.due < now))}</b></div><div class="prow2"><span>Due in the next 7 days</span><b>${T.gbp(sum(i => i.due >= now && i.due < now + 7 * 864e5))}</b></div><div class="prow2"><span>Due in 8 to 14 days</span><b>${T.gbp(sum(i => i.due >= now + 7 * 864e5 && i.due < now + 14 * 864e5))}</b></div><div class="prow2 t"><span>Paid this month</span><b class="good">${T.gbp(recd)}</b></div></div>`;
 }
 
 </script>
