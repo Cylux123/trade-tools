@@ -65,6 +65,16 @@ body.tt .btn[disabled]{opacity:.45;cursor:not-allowed}
 .mrow{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}
 .mrow:first-child{border-top:0}
 .mrow .grow b{display:block}
+.line{padding:14px 0;border-top:1px solid var(--rule)}
+.line:first-of-type{border-top:0;padding-top:2px}
+.line input,.line select{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.line .g{display:grid;grid-template-columns:.8fr 1fr 1.2fr;gap:8px;margin-top:8px}
+.line .g label{display:block;min-width:0;font-size:12px;font-weight:600;color:var(--soft)}
+.line .g label input{margin-top:3px;font-weight:400}
+.line .foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+.line .foot select{flex:1;font-size:14px;min-height:40px}
+.line .foot span{flex:1}
+.line .lt{white-space:nowrap;font-weight:600;font-size:16px}
 .empty{padding:16px;border:1.5px dashed var(--rule);border-radius:14px;color:var(--soft);font-size:15px;margin:0 0 12px}
 dialog.sheet{border:0;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);width:100%;max-width:620px;margin:auto auto 0;font:16px Archivo,system-ui,sans-serif}
 dialog.sheet::backdrop{background:rgba(20,14,6,.5)}

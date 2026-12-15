@@ -11,6 +11,27 @@
   const buzz = (style = 'MEDIUM') => native && plug('Haptics').impact({style}).catch(() => {});
   T.buzz = buzz; T.plug = plug;
 
+  /* ---------- document lines and VAT (quotes, invoices, extra work) ---------- */
+  const p2 = n => Math.round((+n || 0) * 100) / 100, p4 = n => Math.round((+n || 0) * 1e4) / 1e4;
+  /* A line is: what it is (d), how many (qty), the unit (m, sheets, days…), the price for one (price) and the
+     line total (amt = qty × price). VAT is per document (vatOn, vatRate) with an optional rate on each line (vat).
+     Older lines that only have an amount count as 1 × that amount. */
+  T.VAT_RATES = [{rate: 20, name: 'standard'}, {rate: 5, name: 'reduced'}, {rate: 0, name: 'zero-rated'}];
+  T.mkLine = (d, qty, unit, price, vat) => { const l = {d: d || '', qty: +qty || 0, unit: unit || '', price: p4(price)}; if (vat != null && vat !== '') l.vat = +vat; l.amt = p2(l.qty * l.price); return l; };
+  T.lineAmt = i => (i.qty != null && i.price != null) ? p2((+i.qty || 0) * (+i.price || 0)) : p2(i.amt);
+  T.p4 = p4;
+  T.fixLines = items => items.forEach(i => { if (i.qty == null || i.price == null) { i.qty = 1; i.price = p4(i.amt); i.unit = i.unit || ''; } i.amt = T.lineAmt(i); });
+  T.copyLines = items => items.map(i => { const c = {d: i.d, qty: i.qty, unit: i.unit || '', price: i.price, amt: T.lineAmt(i)}; if (i.vat != null && i.vat !== '') c.vat = +i.vat; if (c.qty == null || c.price == null) { c.qty = 1; c.price = p4(i.amt); } return c; });
+  T.docRate = d => d.vatRate != null && d.vatRate !== '' ? +d.vatRate : 20;
+  T.lineRate = (d, i) => !d.vatOn ? 0 : (i.vat != null && i.vat !== '' ? +i.vat : T.docRate(d));
+  T.totals = q => {
+    const by = {}; let sub = 0;
+    q.items.forEach(i => { const a = T.lineAmt(i); i.amt = a; sub += a; if (q.vatOn) { const r = T.lineRate(q, i); by[r] = (by[r] || 0) + a; } });
+    const subtotal = p2(sub), vatBy = Object.keys(by).map(Number).sort((a, b) => b - a).map(r => ({rate: r, net: p2(by[r]), vat: p2(by[r] * r / 100)}));
+    const vat = p2(vatBy.reduce((t, g) => t + g.vat, 0));
+    return {subtotal, vat, vatBy, total: p2(subtotal + vat)};
+  };
+
   /* ---------- pop-ups ---------- */
   let toastTimer;
   const UI = window.TTUI = {
@@ -181,10 +202,11 @@
     const onPlan = () => {
       if (!job || !window.__plan) return;
       const {s, r, mk, order} = window.__plan, b = r.best;
-      const items = [{d: `Timber ${s.timber}, ${b.metres.toFixed(1)} m`, amt: r.cT * mk}];
-      if (r.sheets) items.push({d: `Plasterboard ${s.sheet.replace('x', ' × ')}, ${r.sheets} sheets`, amt: r.cB * mk});
-      if (r.boxes) items.push({d: 'Screws and fixings', amt: r.cS * mk});
-      items.push({d: `Labour, ${+s.days || 0} days`, amt: r.lab});
+      /* each line is quantity × price each, so the price, name and quantity can all be changed on the quote */
+      const items = [T.mkLine(`Timber ${s.timber}`, +b.metres.toFixed(3), 'm', (+s.ppm || 0) * mk)];
+      if (r.sheets) items.push(T.mkLine(`Plasterboard ${s.sheet.replace('x', ' × ')}`, r.sheets, 'sheets', (+s.bprice || 0) * mk));
+      if (r.boxes) items.push(T.mkLine('Screws and fixings', r.boxes, r.boxes === 1 ? 'box' : 'boxes', (+s.boxp || 0) * mk));
+      items.push(T.mkLine('Labour', +s.days || 0, 'days', +s.rate || 0));
       const count = {};
       b.bins.forEach(bin => bin.items.forEach(p => { count[p.len] = (count[p.len] || 0) + 1; }));
       job.planSummary = {
@@ -269,11 +291,6 @@
   }
 
   /* ---------- quotes (used by the planner and the quote page) ---------- */
-  const p2 = n => Math.round((+n || 0) * 100) / 100;
-  T.totals = q => {
-    const subtotal = p2(q.items.reduce((t, i) => t + p2(i.amt), 0)), vat = q.vatOn ? p2(subtotal * 0.2) : 0;
-    return {subtotal, vat, total: p2(subtotal + vat)};
-  };
   T.makeQuote = (j, existing) => {
     const d = T.data(), p = j.planSummary, pr = d.profile;
     if (!p) return null;
@@ -284,7 +301,7 @@
       title: T.jobTitle(j), site: j.site || c.address || '',
       customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
       scope: `Stud partition wall, ${p.L} mm long × ${p.H} mm high, ${p.openings} opening${p.openings === 1 ? '' : 's'}.`,
-      items: p.items.map(i => ({d: i.d, amt: p2(i.amt)})), vatOn: p.vatOn,
+      items: T.copyLines(p.items), vatOn: p.vatOn, vatRate: q.vatRate != null ? q.vatRate : 20,
       terms: q.terms != null ? q.terms : pr.terms
     });
     Object.assign(q, T.totals(q));
@@ -300,21 +317,25 @@
   T.makeInvoice = (j, q, kind, o = {}) => {
     const d = T.data(), pr = d.profile, c = T.customer(j.customerId) || {};
     const earlier = q ? d.invoices.filter(i => i.quoteId === q.id && (i.kind === 'deposit' || i.kind === 'stage')) : [];
-    let items, label, vatOn = q ? q.vatOn : !!pr.vatNo;
+    let items, label, vatOn = q ? q.vatOn : !!pr.vatNo, vatRate = q ? T.docRate(q) : 20;
     if ((kind === 'deposit' || kind === 'stage') && q) {
       const pct = Math.min(100, Math.max(0.1, +o.pct || 30));
       label = o.label || (kind === 'deposit' ? 'Deposit' : 'Stage payment');
-      items = [{d: `${label}, ${pct}% of ${q.number}`, amt: p2(q.subtotal * pct / 100)}];
+      /* with more than one VAT rate in the quote, the payment is split by rate so the VAT stays right */
+      const by = vatOn ? T.totals(q).vatBy : [];
+      items = by.length > 1
+        ? by.map(g => T.mkLine(`${label}, ${pct}% of ${q.number} (VAT ${g.rate}%)`, 1, '', g.net * pct / 100, g.rate))
+        : [T.mkLine(`${label}, ${pct}% of ${q.number}`, 1, '', q.subtotal * pct / 100, by.length ? by[0].rate : null)];
     } else if (kind === 'final' && q) {
       label = 'Final balance';
-      items = q.items.map(i => ({d: i.d, amt: p2(i.amt)})).concat(earlier.map(i => ({d: `Less ${i.number}, ${i.label.toLowerCase()}`, amt: -p2(i.subtotal)})));
-    } else { kind = 'extra'; label = o.label || 'Extra work'; items = [{d: label, amt: 0}]; }
+      items = T.copyLines(q.items).concat(earlier.flatMap(e => e.items.map(it => T.mkLine(`Less ${e.number}, ${e.label.toLowerCase()}${e.items.length > 1 ? ` (VAT ${T.lineRate(e, it)}%)` : ''}`, 1, '', -T.lineAmt(it), it.vat))));
+    } else { kind = 'extra'; label = o.label || 'Extra work'; items = [T.mkLine(label, 1, '', 0)]; }
     const now = Date.now();
     const inv = {
       id: T.uid(), number: 'INV-' + String(++d.inn).padStart(4, '0'), jobId: j.id, quoteId: q ? q.id : '', kind, label,
       title: T.jobTitle(j), site: j.site || c.address || '',
       customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
-      items, vatOn, created: now, due: T.endOfDay(now + (+pr.payDays || 7) * 864e5), sent: 0, payments: [], notes: ''
+      items, vatOn, vatRate, created: now, due: T.endOfDay(now + (+pr.payDays || 7) * 864e5), sent: 0, payments: [], notes: ''
     };
     Object.assign(inv, T.totals(inv));
     d.invoices.unshift(inv); j.updated = now; T.save();
@@ -327,7 +348,7 @@
     const e = {
       id: T.uid(), no: 'EX-' + String(++d.exn).padStart(4, '0'), jobId: j.id, title: T.jobTitle(j), site: j.site || c.address || '',
       customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
-      items: [{d: '', amt: 0}], vatOn: q ? q.vatOn : !!d.profile.vatNo, status: 'Draft', created: now, sent: 0, decided: 0, signedBy: '', sig: '', invoiceId: '', notes: ''
+      items: [T.mkLine('', 1, '', 0)], vatOn: q ? q.vatOn : !!d.profile.vatNo, vatRate: q ? T.docRate(q) : 20, status: 'Draft', created: now, sent: 0, decided: 0, signedBy: '', sig: '', invoiceId: '', notes: ''
     };
     Object.assign(e, T.totals(e));
     d.extras.unshift(e); j.updated = now; T.save();
@@ -342,6 +363,57 @@
   UI.sendText = async (title, text, done) => {
     if (native) { try { await plug('Share').share({title, text}); } catch (e) {} return; }
     try { await navigator.clipboard.writeText(text); UI.toast(done || 'Text copied'); } catch (e) { UI.toast('Copy blocked here'); }
+  };
+
+  /* ---------- the lines of a quote, invoice or extra-work document ---------- */
+  const num = n => String(+(+n || 0).toFixed(3));
+  const hasQty = i => i.qty != null && !(+i.qty === 1 && !i.unit);
+  UI.qtyText = i => num(i.qty) + (i.unit ? ' ' + i.unit : '');
+  /* prices show as pounds and pence, and keep a third or fourth decimal only when there is one (a screw at £0.035) */
+  UI.priceText = n => { n = +n || 0; if (Math.abs(p2(n) - n) < 1e-9) return T.gbp(n); return (n < 0 ? '−' : '') + '£' + String(+Math.abs(n).toFixed(4)); };
+  UI.lineText = (i, blank = 'Item') => hasQty(i) ? `${i.d || blank}: ${UI.qtyText(i)} × ${UI.priceText(i.price)} = ${T.gbp(T.lineAmt(i))}` : `${i.d || blank}: ${T.gbp(T.lineAmt(i))}`;
+  UI.vatText = d => { if (!d.vatOn) return []; const by = T.totals(d).vatBy; return by.map(g => `VAT at ${g.rate}%${by.length > 1 ? ' on ' + T.gbp(g.net) : ''}: ${T.gbp(g.vat)}`); };
+  /* the table on the document: items (with quantity and price each when any line has them), subtotal, VAT per rate, total */
+  UI.docTable = (d, o = {}) => {
+    const money = T.gbp, items = o.filter ? d.items.filter(o.filter) : d.items, t = T.totals(d), cell = 'padding:7px 0;border-bottom:1px solid #e6dccb';
+    const detail = items.some(hasQty), cols = detail ? 4 : 2, right = 'text-align:right;padding-left:6px;white-space:nowrap';
+    const mixed = d.vatOn && new Set(items.map(i => T.lineRate(d, i))).size > 1;
+    const th = `${right};padding-bottom:4px;color:#6b6257;font-size:.75em;text-transform:uppercase;letter-spacing:.05em;font-weight:600`;
+    const head = detail ? `<tr><td style="${th};text-align:left;padding-left:0">Item</td><td style="${th}">Qty</td><td style="${th}">Each</td><td style="${th}">Amount</td></tr>` : '';
+    const rows = items.map(i => `<tr><td style="${cell}">${esc(i.d || o.blank || 'Item')}${mixed ? `<div style="color:#6b6257;font-size:.8em">VAT ${T.lineRate(d, i)}%</div>` : ''}</td>${detail ? `<td style="${cell};${right}">${hasQty(i) ? esc(UI.qtyText(i)) : ''}</td><td style="${cell};${right}">${hasQty(i) ? esc(UI.priceText(i.price)) : ''}</td>` : ''}<td style="${cell};${right}">${money(T.lineAmt(i))}</td></tr>`).join('');
+    const tot = (a, b, bold) => { const st = bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''; return `<tr><td colspan="${cols - 1}" style="padding:6px 0;${st}">${a}</td><td style="padding:6px 0;${right};${st}">${b}</td></tr>`; };
+    const vat = d.vatOn ? t.vatBy.map(g => tot(`VAT at ${g.rate}%${t.vatBy.length > 1 ? ' on ' + money(g.net) : ''}`, money(g.vat))).join('') : '';
+    return `<table style="width:100%;border-collapse:collapse${detail ? ';font-size:.9em' : ''}">${head}${rows}${tot('Subtotal', money(t.subtotal))}${vat}${tot(o.totalLabel || 'Total', money(t.total), o.bold !== false)}${(o.more || []).map(m => tot(m[0], m[1], m[2])).join('')}</table>`;
+  };
+  /* VAT choice for the whole document, then an optional rate on each line */
+  UI.vatSelect = (d, pr) => `<label class="f"><span>VAT</span><select id="vatSel"><option value="none"${d.vatOn ? '' : ' selected'}>No VAT added</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${d.vatOn && T.docRate(d) === r.rate ? ' selected' : ''}>Add VAT at ${r.rate}% (${r.name})</option>`).join('')}</select></label>
+<p class="muted" style="margin:-4px 0 12px;font-size:13px">${d.vatOn && !pr.vatNo ? 'Add your VAT number in Profile so it shows on the document. ' : ''}You choose the rate. Check which one applies to the work with HMRC or your accountant.</p>`;
+  UI.vatSet = (d, v) => { if (v === 'none') d.vatOn = false; else { d.vatOn = true; d.vatRate = +v; } };
+  UI.linesHTML = (d, o = {}) => {
+    T.fixLines(d.items);
+    return `<datalist id="units">${['each', 'm', 'sq m', 'sheets', 'boxes', 'bags', 'days', 'hours', 'item'].map(u => `<option value="${u}">`).join('')}</datalist>` + d.items.map((i, n) => `<div class="line" data-n="${n}">
+<input class="d" type="text" value="${esc(i.d)}" placeholder="${esc(o.ph || 'Material or work, e.g. 12.5 mm plasterboard')}" aria-label="Description">
+<div class="g"><label>Qty<input class="q" type="number" inputmode="decimal" step="any" value="${i.qty || ''}" placeholder="0"></label><label>Unit<input class="u" type="text" list="units" value="${esc(i.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${i.price || ''}" placeholder="0.00"></label></div>
+<div class="foot">${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
+      `<button class="btn small" id="addLine" type="button" style="margin:8px 0 14px">${esc(o.add || '＋ Add a line')}</button>`;
+  };
+  /* o.onChange() runs after any change (save, redraw the document); o.redraw() rebuilds the edit card; o.fresh() makes a new blank line */
+  UI.linesBind = (el, d, o) => {
+    el.addEventListener('input', e => {
+      const row = e.target.closest('.line'), c = e.target.classList; if (!row || !(c.contains('d') || c.contains('u') || c.contains('q') || c.contains('a'))) return;
+      const i = d.items[+row.dataset.n]; if (!i) return;
+      if (c.contains('d')) i.d = e.target.value; else if (c.contains('u')) i.unit = e.target.value.trim(); else if (c.contains('q')) i.qty = +e.target.value || 0; else i.price = p4(e.target.value);
+      i.amt = T.lineAmt(i); row.querySelector('.lt').textContent = T.gbp(i.amt); o.onChange();
+    });
+    el.addEventListener('change', e => {
+      const row = e.target.closest('.line'); if (!row || !e.target.classList.contains('v')) return;
+      const i = d.items[+row.dataset.n]; if (e.target.value === '') delete i.vat; else i.vat = +e.target.value; o.onChange();
+    });
+    el.addEventListener('click', e => {
+      const row = e.target.closest('.line');
+      if (e.target.closest('[data-rm]') && row) { d.items.splice(+row.dataset.n, 1); if (!d.items.length && o.keepOne) d.items.push(o.fresh()); o.onChange(); o.redraw(); }
+      if (e.target.id === 'addLine') { d.items.push(o.fresh()); o.onChange(); o.redraw(); }
+    });
   };
 
   /* Customer sign-off, shared by quotes and extra work. The customer draws a signature on the phone, or you record that they agreed by text or email, or that they declined. */

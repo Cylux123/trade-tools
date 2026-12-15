@@ -43,9 +43,6 @@ const sync = () => { T.save(); T.syncJob(job); };
 function docHTML() {
   const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
   const c = inv.customer || {}, st = T.invStatus(inv), paid = T.invPaid(inv), bal = T.invBalance(inv);
-  const cell = 'padding:7px 0;border-bottom:1px solid #e6dccb';
-  const rows = inv.items.map(i => `<tr><td style="${cell}">${esc(i.d)}</td><td style="${cell};text-align:right;white-space:nowrap">${money(i.amt)}</td></tr>`).join('');
-  const tot = (a, b, bold) => `<tr><td style="padding:6px 0;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${a}</td><td style="padding:6px 0;text-align:right;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${b}</td></tr>`;
   const quote = inv.quoteId && T.quote(inv.quoteId);
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
 <table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
@@ -53,15 +50,15 @@ function docHTML() {
 <div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Invoice to</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></div>
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(inv.sent || inv.created))}</span><br><span style="white-space:nowrap">Payment due: <b>${esc(T.day(inv.due))}</b></span>${inv.site ? '<br>Site: ' + esc(inv.site) : ''}</div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(inv.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(inv.label)}${quote ? ' · quote ' + esc(quote.number) : ''}</div>
-<table style="width:100%;border-collapse:collapse">${rows}${tot('Subtotal', money(inv.subtotal))}${inv.vatOn ? tot('VAT at 20%', money(inv.vat)) : ''}${tot('Total', money(inv.total), !paid)}${paid ? tot('Paid so far', '−' + money(paid)) + tot(st === 'Paid' ? 'Paid in full' : 'Balance due', money(Math.max(0, bal)), true) : ''}</table>
+${UI.docTable(inv, {bold: !paid, more: paid ? [['Paid so far', '−' + money(paid)], [st === 'Paid' ? 'Paid in full' : 'Balance due', money(Math.max(0, bal)), true]] : []})}
 ${!inv.vatOn ? `<div style="color:#6b6257;font-size:.85em;margin-top:4px">${pr.vatNo ? '' : 'No VAT charged.'}</div>` : ''}
 ${inv.notes ? `<div style="margin-top:14px;white-space:pre-wrap">${esc(inv.notes)}</div>` : ''}
 ${st !== 'Paid' && pr.payInfo ? `<div style="margin-top:16px;padding:10px 12px;background:#f6efe1;border-radius:8px"><b>How to pay</b><div style="white-space:pre-wrap">${esc(pr.payInfo)}</div><div style="color:#6b6257;font-size:.85em;margin-top:4px">Please quote ${esc(inv.number)} as the reference.</div></div>` : ''}</div>`;
 }
 function textInvoice() {
   const paid = T.invPaid(inv);
-  return [`${inv.number} · ${inv.title}`, inv.customer.name && `For ${inv.customer.name}`, inv.label, '', ...inv.items.map(i => `${i.d}: ${money(i.amt)}`),
-    `Subtotal: ${money(inv.subtotal)}`, inv.vatOn && `VAT at 20%: ${money(inv.vat)}`, `Total: ${money(inv.total)}`, paid > 0 && `Paid so far: ${money(paid)}`, paid > 0 && `Balance due: ${money(T.invBalance(inv))}`,
+  return [`${inv.number} · ${inv.title}`, inv.customer.name && `For ${inv.customer.name}`, inv.label, '', ...inv.items.map(i => UI.lineText(i)),
+    `Subtotal: ${money(inv.subtotal)}`, ...UI.vatText(inv), `Total: ${money(inv.total)}`, paid > 0 && `Paid so far: ${money(paid)}`, paid > 0 && `Balance due: ${money(T.invBalance(inv))}`,
     '', `Payment due by ${T.day(inv.due)}.`, inv.notes, pr.payInfo && `\nHow to pay:\n${pr.payInfo}\nReference: ${inv.number}`].filter(x => x !== false && x != null && x !== '').join('\n');
 }
 const STYLE = {Paid: 'ok', Overdue: '', Draft: 'grey'};
@@ -153,29 +150,19 @@ ${c.phone ? '<a class="btn" id="rsms" href="#">Text</a>' : ''}${c.email ? '<a cl
 });
 
 /* editing */
-const inp = 'min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px';
 function drawEdit() {
-  $('edit').innerHTML = inv.items.map((i, n) => `<div class="mrow" data-n="${n}"><input class="d" type="text" value="${esc(i.d)}" aria-label="Description" style="flex:3;${inp}">
-<input class="a" type="number" inputmode="decimal" step="0.01" value="${i.amt}" aria-label="Amount in pounds" style="flex:1.2;${inp}"><button class="btn small danger" data-rm aria-label="Remove line">✕</button></div>`).join('') +
-`<button class="btn small" id="addLine" type="button" style="margin:8px 0 14px">＋ Add a line (a minus takes money off)</button>
-<label class="f"><span>VAT</span><select id="vatSel"><option value="0">No VAT added</option><option value="1">Add VAT at 20%</option></select></label>
+  $('edit').innerHTML = UI.linesHTML(inv, {add: '＋ Add a line (a minus price takes money off)'}) + UI.vatSelect(inv, pr) + `
 <label class="f">Payment due by<input id="due" type="date" value="${isoDay(inv.due)}"></label>
 <label class="f" style="margin:0">Note on the invoice<textarea id="notes" placeholder="Anything the customer should know">${esc(inv.notes)}</textarea></label>`;
-  $('vatSel').value = inv.vatOn ? '1' : '0';
 }
 function recalc() { Object.assign(inv, T.totals(inv)); sync(); head(); }
+UI.linesBind($('edit'), inv, {onChange: recalc, redraw: drawEdit, fresh: () => T.mkLine('Extra work', 1, '', 0)});
 $('edit').addEventListener('input', e => {
-  const row = e.target.closest('.mrow');
-  if (row) { const i = inv.items[+row.dataset.n]; if (e.target.classList.contains('d')) i.d = e.target.value; else i.amt = p2(e.target.value); recalc(); }
-  else if (e.target.id === 'notes') { inv.notes = e.target.value; T.save(); head(); }
+  if (e.target.closest('.line')) return;
+  if (e.target.id === 'notes') { inv.notes = e.target.value; T.save(); head(); }
   else if (e.target.id === 'due' && e.target.value) { inv.due = T.endOfDay(new Date(e.target.value + 'T12:00:00').getTime()); inv.dueEdited = true; sync(); head(); }
 });
-$('edit').addEventListener('change', e => { if (e.target.id === 'vatSel') { inv.vatOn = e.target.value === '1'; recalc(); } });
-$('edit').addEventListener('click', e => {
-  const row = e.target.closest('.mrow');
-  if (e.target.closest('[data-rm]') && row) { inv.items.splice(+row.dataset.n, 1); recalc(); drawEdit(); }
-  if (e.target.id === 'addLine') { inv.items.push({d: 'Extra work', amt: 0}); recalc(); drawEdit(); }
-});
+$('edit').addEventListener('change', e => { if (e.target.id === 'vatSel') { UI.vatSet(inv, e.target.value); recalc(); drawEdit(); } });
 $('del').onclick = () => {
   if (!confirm(`Delete ${inv.number}${inv.payments.length ? ' and its recorded payments' : ''}? This can't be undone.`)) return;
   T.data().invoices = T.data().invoices.filter(x => x !== inv); sync();

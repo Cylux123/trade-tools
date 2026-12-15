@@ -289,10 +289,13 @@ function calc() {
   const screws = sheets * (+s.spb || 0);
   const boxes = Math.ceil(screws / 1000);
 
-  const cT = best.metres * (+s.ppm || 0), cB = sheets * (+s.bprice || 0), cS = boxes * (+s.boxp || 0);
-  const mat = cT + cB + cS, matM = mat * (1 + (+s.markup || 0) / 100);
-  const lab = (+s.days || 0) * (+s.rate || 0), sub = matM + lab, vat = s.vat ? sub * 0.2 : 0;
-  return {L, H, ops, mem, heads, nogs, sole, nh, best, sheets, area, screws, boxes, cT, cB, cS, matM, lab, sub, vat, total:sub + vat, studs:mem.filter(v => v.k === 'stud').length};
+  /* Each cost line is worked out as quantity × price each, to the penny, the same way the quote lists it,
+     so the total here and the total on the quote always agree. */
+  const r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 1e4) / 1e4, mkp = 1 + (+s.markup || 0) / 100;
+  const mT = r2(+best.metres.toFixed(3) * r4((+s.ppm || 0) * mkp)), mB = r2(sheets * r4((+s.bprice || 0) * mkp)), mS = r2(boxes * r4((+s.boxp || 0) * mkp));
+  const matM = r2(mT + mB + mS);
+  const lab = r2((+s.days || 0) * (+s.rate || 0)), sub = r2(matM + lab), vat = s.vat ? r2(sub * 0.2) : 0;
+  return {L, H, ops, mem, heads, nogs, sole, nh, best, sheets, area, screws, boxes, mT, mB, mS, matM, lab, sub, vat, total:r2(sub + vat), studs:mem.filter(v => v.k === 'stud').length};
 }
 
 function drawWall(r) {
@@ -347,12 +350,12 @@ function render() {
   $('order').textContent = lines.join('\n');
 
   const rows = [
-    [`Timber, ${b.metres.toFixed(1)} m`, r.cT], ...(r.sheets ? [[`Plasterboard, ${r.sheets} sheets`, r.cB]] : []), ...(r.boxes ? [[`Screws and fixings`, r.cS]] : [])
+    [`Timber, ${b.metres.toFixed(1)} m`, r.mT], ...(r.sheets ? [[`Plasterboard, ${r.sheets} sheets`, r.mB]] : []), ...(r.boxes ? [[`Screws and fixings`, r.mS]] : [])
   ];
   const mk = 1 + (+s.markup || 0) / 100;
   const q = [[`Materials`, r.matM], [`Labour, ${+s.days || 0} days`, r.lab], ...(s.vat ? [['VAT at 20%', r.vat]] : [])];
   $('qHead').textContent = [s.client && `For ${s.client}`, s.job].filter(Boolean).join(' · ');
-  $('quote').innerHTML = rows.map(([a, v]) => `<tr><td class="msg">${esc(a)}</td><td class="msg">${gbp(v * mk)}</td></tr>`).join('') +
+  $('quote').innerHTML = rows.map(([a, v]) => `<tr><td class="msg">${esc(a)}</td><td class="msg">${gbp(v)}</td></tr>`).join('') +
     q.map(([a, v]) => `<tr><td>${esc(a)}</td><td>${gbp(v)}</td></tr>`).join('') +
     `<tr class="tot"><td>Total</td><td>${gbp(r.total)}</td></tr>`;
   window.__quote = [

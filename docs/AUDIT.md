@@ -55,3 +55,10 @@ Profit per job (estimated against actual costs), then client sign-off of quotes 
 - Receipts (`receipt.html`): shows the payments recorded on an invoice, as a part-payment receipt or a paid-in-full receipt. Send as PDF or text.
 - Known gaps: the sign-off is on this phone only (no link the customer can open themselves); a drawn signature is a record, not a legally verified e-signature; extras do not yet change the original quote total; receipts and extras are not yet in the proof-of-work report.
 - Quotes now have the same sign-off as extras (finger signature, agreed by text or email, declined). A signed quote is locked until reopened. The signature is a record on this phone, not a verified e-signature, and the customer cannot sign from their own device yet.
+
+## Quote lines, prices and VAT
+- Every line on a quote, invoice and extra-work document is quantity × unit × price each (price kept to 4 decimals, so 3.5p screws work), with a name that can be changed. Older lines with only an amount open as 1 × that amount.
+- VAT is chosen per document (none, 20%, 5% or 0%) and can be overridden per line. VAT is worked out per rate and shown per rate on the document. Rates are the builder's choice; the app does not decide which applies (gov.uk lists standard 20%, reduced 5%, zero 0%).
+- Deposit and stage invoices are split by VAT rate when the quote has more than one; the final invoice deducts each part.
+- The planner works each cost line to the penny, so the planner total and the quote total agree.
+- Known gaps: no saved price list of the builder's own materials yet; no VAT domestic reverse charge or CIS handling; per-line VAT is not validated against anything; invoice VAT layout has not been checked against HMRC rules.
