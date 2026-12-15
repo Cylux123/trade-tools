@@ -61,6 +61,7 @@
   const applyFont = id => {
     const f = FONTS.find(x => x.id === id), st = document.documentElement.style;
     ['--font', '--hfont', '--numfont'].forEach(k => f && f.stack ? st.setProperty(k, f.stack) : st.removeProperty(k));
+    if (f && f.id) document.documentElement.dataset.font = f.id; else delete document.documentElement.dataset.font;
   };
   applyFont(data.profile.font);
 
