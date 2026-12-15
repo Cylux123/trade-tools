@@ -324,6 +324,23 @@
     return q;
   };
 
+  /* Add lines (from a calculator) to the job's draft quote, starting one if there is none. */
+  T.addToQuote = (j, scope, lines) => {
+    const d = T.data(), pr = d.profile, c = T.customer(j.customerId) || {};
+    let q = d.quotes.find(x => x.jobId === j.id && x.status === 'Draft');
+    if (!q) {
+      q = {id: T.uid(), number: 'Q-' + String(++d.qn).padStart(4, '0'), jobId: j.id, created: Date.now(), status: 'Draft', notes: '', title: T.jobTitle(j), site: j.site || c.address || '',
+        customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''}, scope: '', items: [], vatOn: !!T.rates().vatReg, vatRate: 20, terms: pr.terms};
+      q.expires = q.created + (+pr.validity || 30) * 864e5; d.quotes.unshift(q);
+    }
+    q.items = q.items.filter(i => i.d || +i.price || +i.amt).concat(lines);
+    if (scope && !q.scope) q.scope = scope;
+    Object.assign(q, T.totals(q));
+    if (['Enquiry', 'Estimating'].includes(j.status)) j.status = 'Quoted';
+    j.updated = Date.now(); T.save();
+    return q;
+  };
+
   /* ---------- invoices ---------- */
   /* kind: deposit | stage | final | extra. Deposit and stage take a percentage of the quote before VAT.
      The final invoice lists the whole quote, then takes off the deposit and stage invoices already raised. */

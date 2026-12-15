@@ -36,6 +36,7 @@ label.f small{display:block;font-weight:400;color:var(--soft);font-size:13px;mar
 <div class="card"><b>The working</b><div id="rows" style="margin-top:4px"></div></div>
 <div class="card" id="buyCard"><b>To buy</b><div id="buy" style="margin-top:4px"></div><div class="row" style="margin-top:10px"><button class="btn small" id="copy" type="button">Copy list</button></div></div>
 </div>
+<div class="card" id="act"><b>Use it</b><p class="muted" id="actNote" style="margin:2px 0 10px"></p><div class="col" style="display:grid;gap:8px"><button class="btn main" id="toQuote" type="button">Add to a quote</button><button class="btn" id="toJob" type="button">Save to a job</button></div></div>
 <p class="muted" id="note"></p>
 <p class="muted">This is an estimate. Check every measurement and quantity on site before cutting or ordering.</p>
 </main>
@@ -71,10 +72,11 @@ function buyLines(r) {
   });
   return {lines, total, missing};
 }
+let cur = null;
 function run() {
   const r = def.run(s);
   $('warn').textContent = r.warn || '';
-  $('out').hidden = !!r.warn; $('note').textContent = r.warn ? '' : (r.note || '');
+  $('out').hidden = !!r.warn; $('act').hidden = !!r.warn; $('toJob').hidden = !!job; $('note').textContent = r.warn ? '' : (r.note || '');
   if (r.warn) return;
   $('stats').innerHTML = r.head.map(([a, b]) => `<div class="stat"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
   $('chkCard').hidden = !(r.checks && r.checks.length);
@@ -85,7 +87,8 @@ function run() {
   $('buy').innerHTML = bl.lines.map(l => `<div class="bl"><span>${esc(l.qty)}<small>${esc(l.b.name)}${l.b.key && l.cost == null ? ' · not in My prices' : ''}</small></span><b>${l.cost != null ? esc(T.gbp(l.cost)) : ''}</b></div>`).join('')
     + (bl.total ? `<div class="bl"><span><b>Estimated cost</b><small>At the prices you pay, before VAT${bl.missing ? '. Items not in My prices are left out' : ''}</small></span><b>${esc(T.gbp(bl.total))}</b></div>` : '');
   const text = [def.name, ''].concat(r.rows.map(([a, b]) => `${a}: ${b}`), bl.lines.length ? ['', 'To buy:'].concat(bl.lines.map(l => `  ${l.text}`), bl.total ? [`Estimated cost: ${T.gbp(bl.total)} before VAT`] : []) : [], ['', 'An estimate: check on site.']).join('\n');
-  $('copy').dataset.text = text;
+  $('copy').dataset.text = text; cur = {r, bl};
+  $('toQuote').hidden = !bl.lines.length; $('actNote').textContent = bl.lines.length ? 'Put these materials on a quote, priced from My prices with your mark-up. Lines with no price are left at £0 for you to fill in.' : 'Keep this result with a job so you can find it again.';
   if (job) {
     job.calcs = job.calcs || {};
     job.calcs[def.id] = {name: def.name, at: Date.now(), inputs: JSON.parse(JSON.stringify(s)), head: r.head, text, cost: bl.total || 0};
@@ -99,6 +102,27 @@ $('copy').onclick = async () => {
   if (T.native) { try { await T.plug('Share').share({title: def.name, text}); } catch (e) {} return; }
   try { await navigator.clipboard.writeText(text); UI.toast('List copied'); } catch (e) { UI.toast('Copy blocked here'); }
 };
+function quoteLines() {
+  return cur.bl.lines.map(({b}) => {
+    const it = b.key ? T.itemByKey(b.key) : null;
+    if (it) return T.mkLine(it.name, +(b.qty * (b.per || 1)).toFixed(3), it.unit, T.sell(it), it.vat);
+    const lot = b.unit.startsWith('×');
+    return T.mkLine(lot ? `${b.name} (${b.unit.slice(2)} lengths)` : b.name, b.qty, lot ? 'each' : b.unit, 0);
+  });
+}
+function withJob(cb) { if (job) cb(job); else UI.pickJob({title: 'Which job is this for?', ok: 'Use this job'}, cb); }
+$('toQuote').onclick = () => withJob(j => {
+  const lines = quoteLines(), blank = lines.filter(l => !l.price).length;
+  const q = T.addToQuote(j, '', lines);
+  sessionStorage.setItem('tt-toast', blank ? `Added. ${blank} line${blank === 1 ? ' has' : 's have'} no price yet` : 'Added to the quote');
+  location.href = 'quote.html?id=' + encodeURIComponent(q.id);
+});
+$('toJob').onclick = () => withJob(j => {
+  j.calcs = j.calcs || {};
+  j.calcs[def.id] = {name: def.name, at: Date.now(), inputs: JSON.parse(JSON.stringify(s)), head: cur.r.head, text: $('copy').dataset.text, cost: cur.bl.total || 0};
+  T.touch(j); sessionStorage.setItem('tt-toast', 'Saved to “' + T.jobTitle(j) + '”');
+  location.href = 'calc.html?c=' + def.id + '&job=' + encodeURIComponent(j.id);
+});
 run();
 </script>
 </body>

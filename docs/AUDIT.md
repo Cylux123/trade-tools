@@ -94,3 +94,6 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 - Stairs checks are the private stair limits for England in Approved Document K: rise 220 mm max, going 220 mm min, pitch 42° max, 2R+G 550 to 700 mm. Scotland differs (going 225 mm). Wales not checked. Source: designingbuildings.co.uk stair pages and gov.scot handbook; the official Approved Document K itself was not read.
 - Assumptions to confirm: about 15 screws per m² of board, 2 deck screws per board per joist, 2,400 kg per m³ for bagged concrete, brick 215 × 65 and block 440 × 215 with 10 mm joints. Joist, rafter and stair timber sizes are deliberately not worked out (structural).
 - Not covered: openings in boarding are one number, no mortar quantity, no hips or valleys on roofs. Other trades come later, one at a time. Tests: `e2e_calc.py` (42 checks, hand-worked numbers). Not tested on a real iPhone.
+
+### Calculators: Add to a quote
+- "Add to a quote" puts the materials on the job's draft quote (one is started if there is none) at the My prices selling price (cost plus mark-up). Items with no price-book entry go in at £0 to fill in. "Save to a job" keeps a result (the only action for stairs). Both ask which job when none is open. `T.addToQuote` in `app.js`. e2e_calc.py now 49 checks.
