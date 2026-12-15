@@ -91,7 +91,7 @@ function drawPay(st, bal) {
   $('pay').innerHTML = `<div class="row between"><b style="font-size:20px">${st === 'Paid' ? 'Paid in full' : money(bal) + ' to pay'}</b>${st === 'Paid' ? '<span class="pill ok">Paid</span>' : `<span class="pill ${STYLE[st] || ''}">${st}</span>`}</div>
 <p class="muted" style="margin:2px 0 8px">${money(T.invPaid(inv))} received of ${money(inv.total)} · due ${esc(T.day(inv.due))}</p>
 ${ps.map(p => `<div class="mrow" data-id="${esc(p.id)}"><div class="grow"><b>${money(p.amt)}</b><span class="muted">${esc(p.how)} · ${esc(T.day(p.at))}</span></div><button class="btn small danger" data-rmpay aria-label="Remove this payment">✕</button></div>`).join('')}
-${st === 'Paid' ? '' : '<button class="btn main" id="addPay" type="button" style="margin-top:8px">Record a payment</button>'}`;
+${st === 'Paid' ? '' : '<button class="btn main" id="addPay" type="button" style="margin-top:8px">Record a payment</button>'}${ps.length ? `<a class="btn" href="receipt.html?id=${encodeURIComponent(inv.id)}" style="margin-top:8px;display:flex;align-items:center;justify-content:center">${st === 'Paid' ? 'Receipt: paid in full' : 'Receipt for payments so far'}</a>` : ''}`;
 }
 $('pay').addEventListener('click', e => {
   if (e.target.closest('[data-rmpay]')) {

@@ -49,3 +49,8 @@ Expenses, profit per job, photos on jobs, scheduling and tasks, teams and permis
 
 ## Next milestone
 Profit per job (estimated against actual costs), then client sign-off of quotes and extras (needs a cloud decision).
+
+## Extra work sign-off and receipts
+- Extra work (`extra.html`): a priced change to the job, signed off by the customer's finger signature on the phone, or recorded as agreed by text or email, or declined. Approved extras can be billed as their own invoice. Editing is locked until the sign-off is reopened.
+- Receipts (`receipt.html`): shows the payments recorded on an invoice, as a part-payment receipt or a paid-in-full receipt. Send as PDF or text.
+- Known gaps: the sign-off is on this phone only (no link the customer can open themselves); a drawn signature is a record, not a legally verified e-signature; extras do not yet change the original quote total; receipts and extras are not yet in the proof-of-work report.

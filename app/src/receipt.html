@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Receipt · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app noprint"><a class="apphome" id="back" href="business.html">‹ Invoice</a><h1 id="h">Receipt</h1><p id="sub"></p></header>
+<main>
+<div class="card doc" id="doc" style="padding:18px"></div>
+<div class="noprint">
+<div class="row" style="margin:6px 0 14px"><button class="btn main grow" id="pdf" type="button">Send as PDF</button><button class="btn" id="txt" type="button">Send as text</button></div>
+<p class="muted">A receipt shows the payments you have recorded on the invoice. Record a payment on the invoice first, then send the receipt.</p>
+</div>
+</main></div>
+<script src="app.js"></script>
+<script>
+
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+const inv = T.invoice(T.qs('id'));
+if (!inv || !inv.payments.length) location.replace(inv ? 'invoice.html?id=' + encodeURIComponent(inv.id) : 'business.html');
+const pr = T.data().profile, money = T.gbp;
+$('back').href = 'invoice.html?id=' + encodeURIComponent(inv.id);
+$('back').textContent = '‹ ' + inv.number;
+const rno = 'RCT-' + inv.number.replace(/^INV-/, '');
+const paid = T.invPaid(inv), bal = T.invBalance(inv), full = inv.total > 0 && bal <= 0.004;
+const last = Math.max(...inv.payments.map(p => p.at));
+$('h').textContent = rno;
+$('sub').textContent = full ? `Paid in full · ${money(inv.total)}` : `${money(paid)} received · ${money(bal)} still to pay`;
+
+function docHTML() {
+  const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
+  const c = inv.customer || {}, cell = 'padding:7px 0;border-bottom:1px solid #e6dccb';
+  const rows = inv.payments.slice().sort((a, b) => a.at - b.at).map(p => `<tr><td style="${cell}">${esc(T.day(p.at))}</td><td style="${cell}">${esc(p.how)}</td><td style="${cell};text-align:right;white-space:nowrap">${money(p.amt)}</td></tr>`).join('');
+  const tot = (a, b, bold) => `<tr><td colspan="2" style="padding:6px 0;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${a}</td><td style="padding:6px 0;text-align:right;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${b}</td></tr>`;
+  return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
+<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:#c63b22">RECEIPT</div><div>${esc(rno)}</div></td></tr></table>
+<div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Received from</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address].filter(Boolean).map(esc).join('<br>')}</div></div>
+<div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(last))}</span><br><span style="white-space:nowrap">For invoice: <b>${esc(inv.number)}</b></span></div></div>
+<div style="font-weight:700;margin-bottom:2px">${esc(inv.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(inv.label)}</div>
+<table style="width:100%;border-collapse:collapse"><tr style="color:#6b6257;font-size:.85em;text-align:left"><th style="font-weight:600;padding-bottom:4px">Date</th><th style="font-weight:600;padding-bottom:4px">Paid by</th><th style="font-weight:600;padding-bottom:4px;text-align:right">Amount</th></tr>${rows}
+${tot('Invoice total', money(inv.total))}${tot('Received to date', money(paid))}${tot(full ? 'Paid in full' : 'Balance still to pay', money(Math.max(0, bal)), true)}</table>
+${full ? '<div style="margin-top:16px;text-align:center;font-weight:700;letter-spacing:.12em;color:#2f7d4f;border:2px solid #2f7d4f;border-radius:8px;padding:8px">PAID IN FULL · THANK YOU</div>' : '<div style="margin-top:14px;color:#6b6257;font-size:.9em">This receipt covers the payments received so far. The balance is still due.</div>'}
+</div>`;
+}
+function text() {
+  return [`Receipt ${rno} · ${inv.title}`, inv.customer.name && `From ${inv.customer.name}`, `For invoice ${inv.number}`, '', ...inv.payments.slice().sort((a, b) => a.at - b.at).map(p => `${T.day(p.at)} · ${p.how}: ${money(p.amt)}`),
+    `Received to date: ${money(paid)}`, full ? 'Paid in full. Thank you.' : `Balance still to pay: ${money(bal)}`, '', pr.business || pr.name].filter(x => x !== false && x != null).join('\n');
+}
+$('doc').innerHTML = docHTML();
+$('pdf').onclick = () => UI.sendPdf(docHTML(), `${rno} ${inv.customer.name || ''}`);
+$('txt').onclick = () => UI.sendText(rno, text(), 'Receipt text copied');
+
+</script>
+</body>
+</html>

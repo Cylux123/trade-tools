@@ -10,7 +10,7 @@
   const STATUSES = ['Enquiry', 'Estimating', 'Quoted', 'Approved', 'Scheduled', 'In progress', 'Completed', 'Invoiced', 'Paid'];
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
-    v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
+    v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [], extras: [], exn: 0,
     profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: 'inter', account: null, skipAccount: false}
   });
 
@@ -106,6 +106,7 @@
     customer: id => data.customers.find(c => c.id === id),
     quote: id => data.quotes.find(q => q.id === id),
     invoice: id => data.invoices.find(i => i.id === id),
+    extra: id => data.extras.find(x => x.id === id),
     endOfDay,
     /* Invoices: what has been paid, what is left, and one status word worked out from those and the due date. */
     invPaid: i => p2((i.payments || []).reduce((t, x) => t + (+x.amt || 0), 0)),
@@ -143,7 +144,7 @@
     },
     touch(job) { job.updated = Date.now(); save(); },
     jobTitle: j => j.title || (T.customerName(j.customerId) ? 'Job for ' + T.customerName(j.customerId) : 'Untitled job'),
-    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); data.invoices = data.invoices.filter(i => i.jobId !== id); save(); T.photoRemoveJob(id).catch(() => {}); },
+    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); data.invoices = data.invoices.filter(i => i.jobId !== id); data.extras = data.extras.filter(x => x.jobId !== id); save(); T.photoRemoveJob(id).catch(() => {}); },
     duplicateJob(id) {
       const j = T.job(id); if (!j) return null;
       const copy = JSON.parse(JSON.stringify(j));

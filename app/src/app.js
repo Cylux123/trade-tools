@@ -89,7 +89,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -319,6 +319,29 @@
     Object.assign(inv, T.totals(inv));
     d.invoices.unshift(inv); j.updated = now; T.save();
     return inv;
+  };
+
+  /* Extra work: a change to the agreed job that the customer signs off before you do it. */
+  T.makeExtra = j => {
+    const d = T.data(), c = T.customer(j.customerId) || {}, q = d.quotes.find(x => x.jobId === j.id && x.status === 'Accepted'), now = Date.now();
+    const e = {
+      id: T.uid(), no: 'EX-' + String(++d.exn).padStart(4, '0'), jobId: j.id, title: T.jobTitle(j), site: j.site || c.address || '',
+      customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
+      items: [{d: '', amt: 0}], vatOn: q ? q.vatOn : !!d.profile.vatNo, status: 'Draft', created: now, sent: 0, decided: 0, signedBy: '', sig: '', invoiceId: '', notes: ''
+    };
+    Object.assign(e, T.totals(e));
+    d.extras.unshift(e); j.updated = now; T.save();
+    return e;
+  };
+  /* Send a document as a PDF (in the app) or print it (browser), or share/copy its text. */
+  UI.sendPdf = async (html, filename) => {
+    if (!native) { window.print(); return; }
+    try { await plug('QuotePDF').share({html: `<html><body style="margin:0">${html}</body></html>`, filename: filename.replace(/[^\w .-]/g, '') + '.pdf'}); }
+    catch (e) { UI.toast('Could not make the PDF.'); }
+  };
+  UI.sendText = async (title, text, done) => {
+    if (native) { try { await plug('Share').share({title, text}); } catch (e) {} return; }
+    try { await navigator.clipboard.writeText(text); UI.toast(done || 'Text copied'); } catch (e) { UI.toast('Copy blocked here'); }
   };
 
   /* The "Create invoice" pop-up, used on the job page and the quote page. */

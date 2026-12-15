@@ -55,6 +55,11 @@
 <div id="invoices"></div>
 <button class="btn main" id="mkInv" type="button" style="margin-bottom:6px">＋ Create invoice</button>
 
+<h2>Extra work</h2>
+<p class="muted" id="exSum" style="margin:-4px 4px 10px">Changes to the agreed job. Get them signed before you start.</p>
+<div id="extras"></div>
+<button class="btn" id="mkEx" type="button" style="margin-bottom:6px">＋ Add extra work</button>
+
 <div class="row" style="margin:18px 0 8px"><button class="btn" id="dup" type="button">Duplicate job</button><button class="btn danger" id="del" type="button">Delete job</button></div>
 </main></div>
 <script src="app.js"></script>
@@ -226,6 +231,13 @@ function drawInvoices() {
   $('invSum').textContent = sent.length ? `Invoiced ${T.gbp(sent.reduce((t, i) => t + i.total, 0))}${q ? ' of ' + T.gbp(q.total) + ' quoted' : ''} · ${T.gbp(is.reduce((t, i) => t + T.invPaid(i), 0))} received` : '';
 }
 $('mkInv').addEventListener('click', () => { ensure(); UI.invoiceSheet(job); });
+function drawExtras() {
+  const xs = job ? T.data().extras.filter(x => x.jobId === job.id) : [];
+  $('extras').innerHTML = xs.map(x => `<a class="card link" href="extra.html?id=${encodeURIComponent(x.id)}"><div class="row between"><b>${esc(x.no)} · ${esc((x.items[0] && x.items[0].d) || 'Extra work')}</b><span class="pill ${x.status === 'Approved' ? 'ok' : x.status === 'Declined' ? 'grey' : ''}">${esc(x.status)}</span></div><div class="muted">${T.gbp(x.total)}${x.invoiceId ? ' · invoiced' : ''}</div></a>`).join('');
+  const open = xs.filter(x => x.status === 'Approved' && !x.invoiceId);
+  $('exSum').textContent = open.length ? `${open.length} approved extra${open.length === 1 ? '' : 's'} not invoiced yet: ${T.gbp(open.reduce((t, x) => t + x.total, 0))}` : 'Changes to the agreed job. Get them signed before you start.';
+}
+$('mkEx').addEventListener('click', () => { ensure(); location.href = 'extra.html?id=' + encodeURIComponent(T.makeExtra(job).id); });
 
 /* open a tool inside this job (creating the job first if it is still new) */
 document.addEventListener('click', e => {
@@ -238,7 +250,7 @@ $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
   if (confirm(`Delete “${T.jobTitle(job)}” with its quotes, invoices and photos? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
-function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); }
+function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); drawExtras(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 
