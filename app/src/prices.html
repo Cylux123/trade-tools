@@ -10,7 +10,7 @@
 </head>
 <body class="tt">
 <div class="shell">
-<header class="app"><a class="apphome" href="profile.html">‹ Profile</a><h1>My prices</h1><p id="sub"></p></header>
+<header class="app"><a class="apphome" id="back" href="profile.html">‹ Profile</a><h1>My prices</h1><p id="sub"></p></header>
 <main>
 <p class="muted" style="margin:0 0 12px">The materials and rates you use. Add one to any quote, invoice or extra work with "From my prices". These are your own prices: check them against your merchant before you rely on them.</p>
 <div class="card" id="list"></div>
@@ -20,6 +20,8 @@
 <script>
 
 const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+/* opened from a calculator: go back to it */
+const bk = T.qs('back'); if (bk && /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(bk)) { $('back').href = bk; $('back').textContent = '‹ Back'; }
 const d = T.data(); d.prices = d.prices || [];
 d.prices.sort((a, b) => a.name.localeCompare(b.name));
 

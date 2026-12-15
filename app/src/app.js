@@ -137,6 +137,16 @@
     }
   }
 
+  /* calculators: a shortcut to my prices in the top corner */
+  if (['stud-wall-planner.html', 'cutlist.html'].includes(page)) {
+    const hd = document.querySelector('header.top, header.app');
+    if (hd) {
+      const a = document.createElement('a');
+      a.className = 'pricelink'; a.href = 'prices.html?back=' + encodeURIComponent(page + location.search); a.textContent = '£ My prices';
+      hd.appendChild(a);
+    }
+  }
+
   /* ---------- link a measurement or calculation to a job ---------- */
   const mmText = v => v >= 1000 ? `${Math.round(v).toLocaleString('en-GB')} mm (${(v / 1000).toFixed(2)} m)` : `${Math.round(v)} mm`;
   T.addMeasure = (target, m) => {
