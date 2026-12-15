@@ -7,7 +7,15 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <script src="store.js"></script>
-<style>h3.trade{margin:16px 0 8px;font-size:15px;color:var(--soft);font-weight:700}</style>
+<style>
+details.trade{margin:0 0 10px}
+details.trade>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--rule);border-radius:16px;background:var(--card);font-weight:700;font-size:16px;min-height:52px}
+details.trade>summary::-webkit-details-marker{display:none}
+details.trade>summary .n{margin-left:auto;font-weight:600;font-size:13px;color:var(--soft)}
+details.trade>summary::after{content:"›";font-size:22px;line-height:1;color:var(--soft);transition:transform .2s}
+details.trade[open]>summary::after{transform:rotate(90deg)}
+details.trade[open]>summary{margin-bottom:8px}
+</style>
 </head>
 <body class="tt">
 <div class="shell">
@@ -28,7 +36,9 @@
 <script src="calcs.js"></script>
 <script src="app.js"></script>
 <script>
-document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => `<h3 class="trade">${TT.esc(t)}</h3>` + TTCALCS.list.filter(c => c.trade === t).map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('')).join('');
+const openT = (() => { try { return JSON.parse(sessionStorage.getItem('tt-trades') || 'null'); } catch (e) { return null; } })() || ['Building and carpentry'];
+document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => { const l = TTCALCS.list.filter(c => c.trade === t); return `<details class="trade" data-t="${TT.esc(t)}"${openT.includes(t) ? ' open' : ''}><summary>${TT.esc(t)}<span class="n">${l.length} ${l.length === 1 ? 'calculator' : 'calculators'}</span></summary>` + l.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('') + '</details>'; }).join('');
+document.getElementById('qlist').addEventListener('toggle', () => { try { sessionStorage.setItem('tt-trades', JSON.stringify([...document.querySelectorAll('#qlist details[open]')].map(d => d.dataset.t))); } catch (e) {} }, true);
 if (window.TTArt) document.querySelectorAll('#qlist [data-art]').forEach(el => { if (TTArt[el.dataset.art]) el.innerHTML = TTArt[el.dataset.art]; });
 </script>
 </body>

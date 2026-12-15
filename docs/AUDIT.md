@@ -107,3 +107,6 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 - Added price-book items for tiles, adhesive, grout, spacers, paving slab, fence panel and gravel board (placeholder prices, not checked). A calculator line missing from My prices now has an "Add these to My prices" button.
 - Coverage figures that depend on the product (paint per litre, plaster per bag, adhesive per m²) are inputs with typical defaults and a "check the tin or bag" hint. Grout uses the standard joint-volume formula with 1.6 kg per litre. Typical defaults are my assumptions, not manufacturer data.
 - Not built: electrical and plumbing (regulated, safety sizing), roof coverings, hips and valleys. Hand-checked numbers in `e2e_calc.py` (64 checks). Not tested on a real iPhone.
+
+### Tools screen: trade groups
+- Quantity calculators sit in one collapsible group per trade, with a count. Building and carpentry starts open; the open groups are remembered for the session. The calculator screen shows its trade above the title and only lists calculators from the same trade in its pill row.

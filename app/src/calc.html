@@ -49,7 +49,7 @@ const cid = T.qs('c') || 'stairs', def = TTCALCS.byId(cid) || TTCALCS.list[0];
 const job = T.job(T.qs('job'));
 const q = job ? '&job=' + encodeURIComponent(job.id) : '';
 document.title = def.name + ' · Trade Tools';
-$('ttl').textContent = def.name; $('sub').textContent = def.blurb;
+$('ttl').textContent = def.name; $('sub').textContent = def.trade + ' · ' + def.blurb;
 $('others').innerHTML = TTCALCS.list.filter(c => c.trade === def.trade).map(c => `<a href="calc.html?c=${c.id}${q}"${c.id === def.id ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`).join('');
 if (job) {
   $('back').href = 'job.html?id=' + encodeURIComponent(job.id); $('back').textContent = '‹ Back to job';
