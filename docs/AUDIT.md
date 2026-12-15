@@ -17,12 +17,13 @@ Written at the start of Milestone 1 (14 December 2026), as the product blueprint
 | Cutting list | Pieces to cut, stock lengths, kerf, offcuts, cost. Saves into a job |
 | Site tools | Photo measure, spirit level, AR tape. Each can save to a job |
 | Jobs / Job | List with search and status; job record with customer, site, status, notes, measurements, wall, cutting list, quotes |
-| Business / Customers | Quote list and totals; customer list |
+| Business / Customers | Owed and overdue totals, invoice list, quote list; customer list |
 | Quote | Printable quote with business details, editable lines, VAT, expiry, terms, status; PDF in the app, print on the web |
-| Profile | Business details, quote terms, backup, restore, erase |
+| Invoice | Printable invoice (deposit, stage, final, extra), payments, overdue status, reminder messages to text or email, PDF in the app |
+| Profile | Business details, how to pay, due days, quote terms, backup, restore, erase |
 
 ## Missing against the blueprint (not built yet)
-Invoices and stage payments, payment reminders, expenses, profit per job, photos on jobs, scheduling and tasks, teams and permissions, customer sign-off link, other trades, sheet-material (2D) optimiser, supplier prices, accounts and cloud sync, AI.
+Expenses, profit per job, photos on jobs, scheduling and tasks, teams and permissions, customer sign-off link, other trades, sheet-material (2D) optimiser, supplier prices, accounts and cloud sync, AI.
 
 ## Technical risks
 1. **Data lives on one phone.** Mitigated by backup files and the preferences mirror, but a lost phone with no backup loses the data. Cloud sync is a later decision.
@@ -33,5 +34,12 @@ Invoices and stage payments, payment reminders, expenses, profit per job, photos
 6. **Quote and planner totals can differ by 1p** because the quote rounds each line to pence.
 7. **Calculations are checked only on one example** (4200 × 2400 wall, one door: 13 × 2.4 m, 7 sheets, £492.17). They need an independent check against a carpenter's own working.
 
+## Invoices: known gaps
+- Layout not checked against HMRC rules for VAT invoices. Treat as a working draft until an accountant has looked at it.
+- Final invoice VAT is 20% of the remainder, so across a job the VAT can differ from the quote's by 1p.
+- Reminders are written by the app but sent by the owner (text, email or share). Nothing is sent automatically, because that needs a server.
+- Overdue is worked out when a screen opens, so there are no push notifications yet.
+- Tested in a desktop browser only: not on a phone, and the native PDF and share code has never been compiled.
+
 ## Next milestone
-Invoices (deposit, stage, final), outstanding balances, overdue reminders, and profit per job.
+Profit per job (estimated against actual costs), then client sign-off of quotes and extras (needs a cloud decision).

@@ -10,7 +10,7 @@
 </head>
 <body class="tt">
 <div class="shell">
-<header class="app"><h1>Profile</h1><p>Your business details appear on every quote.</p></header>
+<header class="app"><h1>Profile</h1><p>Your business details appear on every quote and invoice.</p></header>
 <main>
 <div class="card">
 <label class="f">Business name<input id="business" type="text" autocomplete="organization"></label>
@@ -20,6 +20,8 @@
 <label class="f">Address<input id="address" type="text" autocomplete="street-address"></label>
 <label class="f">VAT number (if registered)<input id="vatNo" type="text" autocomplete="off"></label>
 <label class="f">Quotes are valid for (days)<input id="validity" type="number" inputmode="numeric" min="1"></label>
+<label class="f">Invoices are due within (days)<input id="payDays" type="number" inputmode="numeric" min="0"></label>
+<label class="f">How to pay you (shown on invoices)<textarea id="payInfo" style="min-height:90px" placeholder="Account name, sort code and account number, or other ways to pay"></textarea></label>
 <label class="f" style="margin:0">Terms shown on quotes<textarea id="terms" style="min-height:140px"></textarea></label>
 </div>
 <a class="card link row" href="guide.html"><span class="grow"><b>How it works</b><br><span class="muted">The five steps, with pictures</span></span>›</a>
@@ -37,12 +39,12 @@
 <script>
 
 const T = TT, UI = TTUI, $ = id => document.getElementById(id), p = T.data().profile;
-['business', 'name', 'phone', 'email', 'address', 'vatNo', 'validity', 'terms'].forEach(k => {
+['business', 'name', 'phone', 'email', 'address', 'vatNo', 'validity', 'payDays', 'payInfo', 'terms'].forEach(k => {
   $(k).value = p[k];
-  $(k).addEventListener('input', () => { p[k] = k === 'validity' ? (+$(k).value || 30) : $(k).value; T.save(); });
+  $(k).addEventListener('input', () => { p[k] = k === 'validity' ? (+$(k).value || 30) : k === 'payDays' ? (+$(k).value >= 0 && $(k).value !== '' ? +$(k).value : 7) : $(k).value; T.save(); });
 });
 const d = T.data();
-$('count').textContent = `${d.jobs.length} jobs, ${d.customers.length} customers, ${d.quotes.length} quotes on this device.`;
+$('count').textContent = `${d.jobs.length} jobs, ${d.customers.length} customers, ${d.quotes.length} quotes and ${d.invoices.length} invoices on this device.`;
 $('exp').onclick = async () => {
   const text = T.exportText(), name = 'trade-tools-backup-' + new Date().toISOString().slice(0, 10) + '.json';
   if (T.native) { try { await T.plug('Share').share({title: name, text}); } catch (e) {} return; }
@@ -57,7 +59,7 @@ $('file').onchange = async e => {
     T.importText(t); UI.toast('Backup restored'); setTimeout(() => location.reload(), 600);
   } catch (err) { alert(err.message || 'That file could not be read.'); }
 };
-$('wipe').onclick = () => { if (confirm('Erase all jobs, customers, quotes and business details from this device? This can\'t be undone.') && confirm('Are you sure? Back up first if you might need this again.')) { T.eraseAll(); location.reload(); } };
+$('wipe').onclick = () => { if (confirm('Erase all jobs, customers, quotes, invoices and business details from this device? This can\'t be undone.') && confirm('Are you sure? Back up first if you might need this again.')) { T.eraseAll(); location.reload(); } };
 
 </script>
 </body>

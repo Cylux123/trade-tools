@@ -18,6 +18,7 @@
 <div class="row" style="margin:6px 0 14px"><button class="btn main grow" id="pdf" type="button">Send as PDF</button><button class="btn" id="txt" type="button">Send as text</button></div>
 <h2>Status</h2>
 <div class="row" id="stBtns" style="margin-bottom:6px"></div>
+<div id="invBox"></div>
 <h2>Edit quote</h2>
 <div class="card" id="edit"></div>
 <div class="row" style="margin:6px 0 18px"><button class="btn" id="refresh" type="button">Update from the job</button><button class="btn danger" id="del" type="button">Delete quote</button></div>
@@ -60,6 +61,7 @@ function head() {
   $('h').textContent = q.number; $('sub').textContent = `${q.status}${late ? ' · expired ' + T.day(q.expires) : ''} · ${money(q.total)}`;
   $('warn').innerHTML = (pr.business || pr.name) ? '' : '<div class="jobbar noprint"><span>Add your business name and contact details so they show on the quote.</span><a href="profile.html">Open Profile</a></div>';
   $('doc').innerHTML = docHTML();
+  $('invBox').innerHTML = job && q.status === 'Accepted' ? `<div class="card"><b>Ready to be paid?</b><p class="muted" style="margin:2px 0 10px">${T.data().invoices.filter(i => i.quoteId === q.id).length ? 'Add another invoice for this quote.' : 'Take a deposit or invoice the whole job.'}</p><button class="btn main" id="mkInv" type="button">＋ Create invoice</button></div>` : '';
   $('stBtns').innerHTML = ['Draft', 'Sent', 'Accepted', 'Declined'].map(s => `<button class="btn small ${q.status === s ? 'main' : ''}" data-st="${s}" type="button">${s === 'Sent' ? 'Mark as sent' : s === 'Accepted' ? 'Customer accepted' : s === 'Declined' ? 'Customer declined' : 'Draft'}</button>`).join('');
 }
 function setStatus(s) {
@@ -71,6 +73,7 @@ function setStatus(s) {
   }
   T.save(); head();
 }
+$('invBox').addEventListener('click', e => { if (e.target.id === 'mkInv') UI.invoiceSheet(job, q); });
 $('stBtns').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStatus(b.dataset.st); });
 
 function drawEdit() {

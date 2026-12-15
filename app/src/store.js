@@ -10,8 +10,8 @@
   const STATUSES = ['Enquiry', 'Estimating', 'Quoted', 'Approved', 'Scheduled', 'In progress', 'Completed', 'Invoiced', 'Paid'];
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
-    v: 1, qn: 0, customers: [], jobs: [], quotes: [],
-    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS}
+    v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
+    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: ''}
   });
 
   let data;
@@ -21,6 +21,8 @@
     data = raw && typeof raw === 'object' ? Object.assign(b, raw, {profile: Object.assign(b.profile, raw.profile || {})}) : b;
   } catch (e) { data = blank(); }
 
+  const p2 = n => Math.round((+n || 0) * 100) / 100;
+  const endOfDay = t => { const d = new Date(t); d.setHours(23, 59, 59, 999); return d.getTime(); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const save = () => {
     const s = JSON.stringify(data);
@@ -44,6 +46,35 @@
     job: id => data.jobs.find(j => j.id === id),
     customer: id => data.customers.find(c => c.id === id),
     quote: id => data.quotes.find(q => q.id === id),
+    invoice: id => data.invoices.find(i => i.id === id),
+    endOfDay,
+    /* Invoices: what has been paid, what is left, and one status word worked out from those and the due date. */
+    invPaid: i => p2((i.payments || []).reduce((t, x) => t + (+x.amt || 0), 0)),
+    invBalance: i => p2(i.total - T.invPaid(i)),
+    invStatus(i) {
+      if (i.total > 0 && T.invBalance(i) <= 0.004) return 'Paid';
+      if (!i.sent) return 'Draft';
+      if (Date.now() > i.due) return 'Overdue';
+      return T.invPaid(i) > 0 ? 'Part paid' : 'Sent';
+    },
+    daysLate: i => Math.max(1, Math.ceil((Date.now() - i.due) / 864e5)),
+    /* After any invoice change: a sent final invoice moves the job to Invoiced, and every sent invoice paid moves it to Paid. */
+    syncJob(job) {
+      if (!job) return;
+      const inv = data.invoices.filter(i => i.jobId === job.id);
+      const live = inv.filter(i => i.sent || T.invPaid(i) > 0);
+      const finals = live.filter(i => i.kind === 'final');
+      if (finals.length && live.every(i => T.invStatus(i) === 'Paid')) job.status = 'Paid';
+      else if (finals.length && ['Approved', 'Scheduled', 'In progress', 'Completed', 'Paid'].includes(job.status)) job.status = 'Invoiced';
+      job.updated = Date.now(); save();
+    },
+    /* Money still owed on sent invoices, and the overdue part of it. */
+    owed() {
+      const open = data.invoices.filter(i => i.sent && T.invStatus(i) !== 'Paid');
+      const late = open.filter(i => T.invStatus(i) === 'Overdue');
+      const sum = l => p2(l.reduce((t, i) => t + T.invBalance(i), 0));
+      return {open, late, owed: sum(open), overdue: sum(late)};
+    },
     customerName: id => { const c = data.customers.find(x => x.id === id); return c ? c.name : ''; },
     addCustomer(c) { const o = Object.assign({id: uid(), name: '', phone: '', email: '', address: '', created: Date.now()}, c); data.customers.push(o); save(); return o; },
     addJob(j) {
@@ -53,7 +84,7 @@
     },
     touch(job) { job.updated = Date.now(); save(); },
     jobTitle: j => j.title || (T.customerName(j.customerId) ? 'Job for ' + T.customerName(j.customerId) : 'Untitled job'),
-    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); save(); },
+    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); data.invoices = data.invoices.filter(i => i.jobId !== id); save(); },
     duplicateJob(id) {
       const j = T.job(id); if (!j) return null;
       const copy = JSON.parse(JSON.stringify(j));

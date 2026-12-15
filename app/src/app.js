@@ -263,4 +263,62 @@
     j.updated = Date.now(); T.save();
     return q;
   };
+
+  /* ---------- invoices ---------- */
+  /* kind: deposit | stage | final | extra. Deposit and stage take a percentage of the quote before VAT.
+     The final invoice lists the whole quote, then takes off the deposit and stage invoices already raised. */
+  T.makeInvoice = (j, q, kind, o = {}) => {
+    const d = T.data(), pr = d.profile, c = T.customer(j.customerId) || {};
+    const earlier = q ? d.invoices.filter(i => i.quoteId === q.id && (i.kind === 'deposit' || i.kind === 'stage')) : [];
+    let items, label, vatOn = q ? q.vatOn : !!pr.vatNo;
+    if ((kind === 'deposit' || kind === 'stage') && q) {
+      const pct = Math.min(100, Math.max(0.1, +o.pct || 30));
+      label = o.label || (kind === 'deposit' ? 'Deposit' : 'Stage payment');
+      items = [{d: `${label}, ${pct}% of ${q.number}`, amt: p2(q.subtotal * pct / 100)}];
+    } else if (kind === 'final' && q) {
+      label = 'Final balance';
+      items = q.items.map(i => ({d: i.d, amt: p2(i.amt)})).concat(earlier.map(i => ({d: `Less ${i.number}, ${i.label.toLowerCase()}`, amt: -p2(i.subtotal)})));
+    } else { kind = 'extra'; label = o.label || 'Extra work'; items = [{d: label, amt: 0}]; }
+    const now = Date.now();
+    const inv = {
+      id: T.uid(), number: 'INV-' + String(++d.inn).padStart(4, '0'), jobId: j.id, quoteId: q ? q.id : '', kind, label,
+      title: T.jobTitle(j), site: j.site || c.address || '',
+      customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
+      items, vatOn, created: now, due: T.endOfDay(now + (+pr.payDays || 7) * 864e5), sent: 0, payments: [], notes: ''
+    };
+    Object.assign(inv, T.totals(inv));
+    d.invoices.unshift(inv); j.updated = now; T.save();
+    return inv;
+  };
+
+  /* The "Create invoice" pop-up, used on the job page and the quote page. */
+  UI.invoiceSheet = (job, quote) => {
+    const d = T.data();
+    const quotes = d.quotes.filter(x => x.jobId === job.id && x.status !== 'Declined');
+    let q = quote || quotes.find(x => x.status === 'Accepted') || quotes[0] || null;
+    const sh = UI.sheet(`<h3>Create invoice</h3>
+${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q.total)}${q.status === 'Accepted' ? '' : ' (not marked as accepted yet)'}</p>` : '<p class="muted" style="margin-top:-6px">This job has no quote, so you can only start an invoice from scratch.</p>'}
+<label class="f">Type<select id="ik">${q ? '<option value="deposit">Deposit</option><option value="stage">Stage payment</option><option value="final">Final balance</option>' : ''}<option value="extra">Extra work or other</option></select></label>
+<div id="ipct"><label class="f">Percentage of the quote<input id="ip" type="number" inputmode="decimal" min="1" max="100" step="1" value="30"></label></div>
+<label class="f" id="ilb">What is it for?<input id="il" type="text" placeholder="e.g. First fix complete" autocomplete="off"></label>
+<p class="muted" id="ihint"></p>
+<div class="row"><button class="btn main grow" id="iok" type="button">Create invoice</button><button class="btn" id="ino" type="button">Cancel</button></div>`);
+    const k = sh.querySelector('#ik'), pct = sh.querySelector('#ip'), lab = sh.querySelector('#il'), hint = sh.querySelector('#ihint');
+    const earlier = () => q ? d.invoices.filter(i => i.quoteId === q.id && (i.kind === 'deposit' || i.kind === 'stage')) : [];
+    const sync = () => {
+      const kind = k.value, both = kind === 'deposit' || kind === 'stage';
+      sh.querySelector('#ipct').hidden = !both; sh.querySelector('#ilb').hidden = kind === 'final' || kind === 'deposit';
+      if (kind === 'stage' && +pct.value === 30) pct.value = 40;
+      if (kind === 'deposit' && +pct.value === 40) pct.value = 30;
+      const e = earlier(), billed = p2(e.reduce((t, i) => t + i.subtotal, 0));
+      hint.textContent = kind === 'final' ? (e.length ? `Lists the whole quote, then takes off ${e.map(i => i.number).join(', ')} (${T.gbp(billed)} before VAT).` : 'Lists the whole quote. No deposit or stage invoices have been raised yet.')
+        : both ? `${pct.value || 0}% of ${T.gbp(q.subtotal)} before VAT is ${T.gbp(q.subtotal * (+pct.value || 0) / 100)}. You can edit the amount afterwards.` : 'You will type the lines and amounts on the next screen.';
+    };
+    k.addEventListener('change', sync); pct.addEventListener('input', sync); sync();
+    sh.querySelector('#ino').onclick = () => sh.close();
+    sh.querySelector('#iok').onclick = () => {
+      const inv = T.makeInvoice(job, q, k.value, {pct: pct.value, label: lab.value.trim()});
+      sh.close(); location.href = 'invoice.html?id=' + encodeURIComponent(inv.id);
+    };
+  };
 })();

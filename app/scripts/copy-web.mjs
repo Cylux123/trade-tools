@@ -30,7 +30,7 @@ for (const p of ['stud-wall-planner.html', 'site-tools.html']) {
 }
 const shell = html => html.replace('</head>', '<link rel="stylesheet" href="app.css">\n</head>');
 // App screens that are written for the app are copied as they are.
-for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'cutlist', 'guide']) {
+for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'invoice', 'cutlist', 'guide']) {
   const src = f === 'index' ? 'home.html' : f + '.html';
   let html = readFileSync(join(app, 'src', src), 'utf8');
   if (f === 'index') html = shell(html);

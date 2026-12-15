@@ -39,6 +39,11 @@
 <h2>Quotes</h2>
 <div id="quotes"></div>
 
+<h2>Invoices</h2>
+<p class="muted" id="invSum" style="margin:-4px 4px 10px"></p>
+<div id="invoices"></div>
+<button class="btn main" id="mkInv" type="button" style="margin-bottom:6px">＋ Create invoice</button>
+
 <div class="row" style="margin:18px 0 8px"><button class="btn" id="dup" type="button">Duplicate job</button><button class="btn danger" id="del" type="button">Delete job</button></div>
 </main></div>
 <script src="app.js"></script>
@@ -155,6 +160,17 @@ function drawQuotes() {
   $('quotes').innerHTML = qs.map(q => `<a class="card link" href="quote.html?id=${encodeURIComponent(q.id)}"><div class="row between"><b>${esc(q.number)}</b><span class="pill ${q.status === 'Accepted' ? 'ok' : q.status === 'Declined' ? 'grey' : ''}">${esc(q.status)}</span></div><div class="muted">${T.gbp(q.total)} · expires ${T.day(q.expires)}</div></a>`).join('') || '<p class="empty">No quotes yet. Plan the wall, then tap <b>Create quote</b>.</p>';
 }
 
+/* invoices */
+function drawInvoices() {
+  const is = job ? T.data().invoices.filter(i => i.jobId === job.id) : [];
+  $('invoices').innerHTML = is.map(i => { const st = T.invStatus(i);
+    return `<a class="card link" href="invoice.html?id=${encodeURIComponent(i.id)}"><div class="row between"><b>${esc(i.number)} · ${esc(i.label)}</b><span class="pill ${st === 'Paid' ? 'ok' : st === 'Draft' ? 'grey' : ''}">${st === 'Overdue' ? 'Overdue ' + T.daysLate(i) + 'd' : st}</span></div><div class="muted">${st === 'Paid' ? T.gbp(i.total) + ' paid' : T.gbp(T.invBalance(i)) + ' to pay · due ' + T.day(i.due)}</div></a>`; }).join('') || '<p class="empty">No invoices yet. Once a quote is accepted, take a deposit, then invoice the stages and the final balance.</p>';
+  const sent = is.filter(i => i.sent || T.invPaid(i) > 0), qs = job ? T.data().quotes.filter(q => q.jobId === job.id && q.status !== 'Declined') : [];
+  const q = qs.find(x => x.status === 'Accepted') || qs[0];
+  $('invSum').textContent = sent.length ? `Invoiced ${T.gbp(sent.reduce((t, i) => t + i.total, 0))}${q ? ' of ' + T.gbp(q.total) + ' quoted' : ''} · ${T.gbp(is.reduce((t, i) => t + T.invPaid(i), 0))} received` : '';
+}
+$('mkInv').addEventListener('click', () => { ensure(); UI.invoiceSheet(job); });
+
 /* open a tool inside this job (creating the job first if it is still new) */
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-tool]'); if (!a) return;
@@ -164,9 +180,9 @@ document.addEventListener('click', e => {
 $('dup').addEventListener('click', () => { if (!job) return; const c = T.duplicateJob(job.id); location.href = 'job.html?id=' + encodeURIComponent(c.id); });
 $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
-  if (confirm(`Delete “${T.jobTitle(job)}” and its quotes? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
+  if (confirm(`Delete “${T.jobTitle(job)}” and its quotes and invoices? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
-function all() { fillForm(); drawM(); drawPlan(); drawCut(); drawQuotes(); }
+function all() { fillForm(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 
