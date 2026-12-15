@@ -58,6 +58,11 @@
     el.innerHTML = T.LOOKS.map(l => `<label class="lookopt">${mini(l)}<span style="flex:1"><b>${esc(l.name)}</b><span class="d">${esc(l.blurb)}</span></span><input type="radio" name="look" value="${l.id}"${l.id === current ? ' checked' : ''}></label>`).join('');
     el.addEventListener('change', e => { if (e.target.name === 'look') onPick(e.target.value); });
   };
+  /* The font list in Profile: each name is shown in its own font, with a line of real job text. */
+  UI.fontList = (el, current, onPick) => {
+    el.innerHTML = T.FONTS.map(f => `<label class="lookopt fontopt"><span class="aa" style="${f.stack ? 'font-family:' + f.stack : ''}" aria-hidden="true">Aa</span><span style="flex:1"><b style="${f.stack ? 'font-family:' + f.stack : ''}">${esc(f.name)}</b><span class="d" style="${f.stack ? 'font-family:' + f.stack : ''}">Loft wall 4200 × 2400 mm · £492.17 owed</span></span><input type="radio" name="font" value="${f.id}"${f.id === current ? ' checked' : ''}></label>`).join('');
+    el.addEventListener('change', e => { if (e.target.name === 'font') onPick(e.target.value); });
+  };
   /* First launch: the person picks a look before anything else. Choosing one previews it live. */
   if (!T.data().profile.look) {
     const d = document.createElement('dialog'); d.className = 'lookdlg';

@@ -27,6 +27,8 @@
 <a class="card link row" href="guide.html"><span class="grow"><b>How it works</b><br><span class="muted">The five steps, with pictures</span></span>›</a>
 <h2>Look</h2>
 <div id="looks"></div>
+<h2>Font</h2>
+<div id="fonts"></div>
 <h2>Your data</h2>
 <div class="card">
 <p class="muted">Everything is stored on this device. Save a backup file now and then, especially before changing phone. Backups hold your jobs, quotes and invoices but not photos yet.</p>
@@ -46,6 +48,7 @@ const T = TT, UI = TTUI, $ = id => document.getElementById(id), p = T.data().pro
   $(k).addEventListener('input', () => { p[k] = k === 'validity' ? (+$(k).value || 30) : k === 'payDays' ? (+$(k).value >= 0 && $(k).value !== '' ? +$(k).value : 7) : $(k).value; T.save(); });
 });
 const d = T.data();
+UI.fontList($('fonts'), p.font || '', id => { T.setFont(id); UI.toast('Font changed'); });
 UI.lookList($('looks'), p.look, id => { T.setLook(id); UI.toast('Look changed'); });
 $('count').textContent = `${d.jobs.length} jobs, ${d.customers.length} customers, ${d.quotes.length} quotes and ${d.invoices.length} invoices on this device.`;
 T.photoCounts().then(r => { $('count').textContent += ` ${r.total} photo${r.total === 1 ? '' : 's'} (${(r.bytes / 1048576).toFixed(1)} MB).`; }).catch(() => {});

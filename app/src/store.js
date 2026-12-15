@@ -11,7 +11,7 @@
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
     v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
-    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: ''}
+    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: ''}
   });
 
   let data;
@@ -46,6 +46,23 @@
   ];
   const applyLook = id => { if (LOOKS.some(l => l.id === id)) document.documentElement.dataset.look = id; else delete document.documentElement.dataset.look; };
   applyLook(data.profile.look);
+  /* The font can be changed on its own. Empty means each look uses its own font. */
+  const SYS = '-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif';
+  const FONTS = [
+    {id: '', name: 'Match the look', stack: ''},
+    {id: 'system', name: 'iPhone system font', stack: SYS},
+    {id: 'archivo', name: 'Archivo', stack: 'Archivo,system-ui,sans-serif'},
+    {id: 'inter', name: 'Inter', stack: 'Inter,system-ui,sans-serif'},
+    {id: 'barlow', name: 'Barlow', stack: 'Barlow,system-ui,sans-serif'},
+    {id: 'atkinson', name: 'Atkinson Hyperlegible', stack: '"Atkinson Hyperlegible",system-ui,sans-serif'},
+    {id: 'worksans', name: 'Work Sans', stack: '"Work Sans",system-ui,sans-serif'},
+    {id: 'dmsans', name: 'DM Sans', stack: '"DM Sans",system-ui,sans-serif'}
+  ];
+  const applyFont = id => {
+    const f = FONTS.find(x => x.id === id), st = document.documentElement.style;
+    ['--font', '--hfont', '--numfont'].forEach(k => f && f.stack ? st.setProperty(k, f.stack) : st.removeProperty(k));
+  };
+  applyFont(data.profile.font);
 
 
   /* Photos live in the phone's IndexedDB, not in the JSON data, because they are large.
@@ -75,7 +92,8 @@
   const PHOTO_TAGS = ['Before', 'During', 'After', 'Issue'];
 
   const T = {
-    data: () => data, LOOKS, PHOTO_TAGS,
+    data: () => data, LOOKS, FONTS, PHOTO_TAGS,
+    setFont(id, keep = true) { applyFont(id); if (keep) { data.profile.font = id; save(); } },
     setLook(id, keep = true) { applyLook(id); if (keep) { data.profile.look = id; save(); } }, save, uid, native, STATUSES,
     gbp: n => (+n || 0).toLocaleString('en-GB', {style: 'currency', currency: 'GBP'}),
     day: t => new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}),

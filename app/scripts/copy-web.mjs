@@ -11,7 +11,8 @@ rmSync(www, {recursive: true, force: true});
 mkdirSync(join(www, 'fonts'), {recursive: true});
 
 const fonts = [['archivo', 'Archivo', [400, 500, 700]], ['inter', 'Inter', [400, 500, 600, 700]], ['barlow', 'Barlow', [500, 600, 700]],
-  ['barlow-condensed', 'Barlow Condensed', [600, 700]], ['space-grotesk', 'Space Grotesk', [500, 700]], ['ibm-plex-mono', 'IBM Plex Mono', [500, 600]]];
+  ['barlow-condensed', 'Barlow Condensed', [600, 700]], ['space-grotesk', 'Space Grotesk', [500, 700]], ['ibm-plex-mono', 'IBM Plex Mono', [500, 600]],
+  ['atkinson-hyperlegible', 'Atkinson Hyperlegible', [400, 700]], ['work-sans', 'Work Sans', [400, 500, 600, 700]], ['dm-sans', 'DM Sans', [400, 500, 600, 700]]];
 let fontsCss = '';
 for (const [pkg, family, weights] of fonts) {
   for (const w of weights) {
