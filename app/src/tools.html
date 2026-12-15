@@ -27,7 +27,7 @@
 <script src="calcs.js"></script>
 <script src="app.js"></script>
 <script>
-document.getElementById('qlist').innerHTML = TTCALCS.list.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="itile big">${TTUI.icon(c.icon)}</span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('');
+document.getElementById('qlist').innerHTML = TTCALCS.list.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('');
 </script>
 </body>
 </html>
