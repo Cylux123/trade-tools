@@ -49,6 +49,29 @@
     }
   };
 
+  /* ---------- looks ---------- */
+  const mini = l => `<span class="minimock" aria-hidden="true" style="background:${l.bg};border-color:${l.line}"><i style="left:0;top:0;right:0;height:20px;background:${l.head};border-bottom:1px solid ${l.line}"></i><i style="left:6px;top:7px;width:26px;height:5px;border-radius:2px;background:${l.ink}"></i>
+<i style="left:6px;top:26px;width:21px;height:15px;border-radius:3px;background:${l.card};border:1px solid ${l.line}"></i><i style="right:6px;top:26px;width:21px;height:15px;border-radius:3px;background:${l.card};border:1px solid ${l.line}"></i>
+<i style="left:6px;right:6px;top:47px;height:12px;border-radius:3px;background:${l.fill}"></i><i style="left:6px;right:6px;top:63px;height:6px;border-radius:2px;background:${l.card};border:1px solid ${l.line}"></i><i style="left:0;right:0;bottom:0;height:9px;background:${l.bar}"></i></span>`;
+  /* Fills a container with one radio choice per look. onPick(id) runs when the person chooses one. */
+  UI.lookList = (el, current, onPick) => {
+    el.innerHTML = T.LOOKS.map(l => `<label class="lookopt">${mini(l)}<span style="flex:1"><b>${esc(l.name)}</b><span class="d">${esc(l.blurb)}</span></span><input type="radio" name="look" value="${l.id}"${l.id === current ? ' checked' : ''}></label>`).join('');
+    el.addEventListener('change', e => { if (e.target.name === 'look') onPick(e.target.value); });
+  };
+  /* First launch: the person picks a look before anything else. Choosing one previews it live. */
+  if (!T.data().profile.look) {
+    const d = document.createElement('dialog'); d.className = 'lookdlg';
+    d.innerHTML = `<div class="lookin"><h3>Pick a look</h3><p class="muted" style="margin-bottom:16px">Choose how Trade Tools looks. It changes as you tap, and you can change it any time in Profile.</p><div id="lkList"></div><button class="btn main" id="lkOk" type="button" disabled style="width:100%;margin-top:4px">Pick one to continue</button></div>`;
+    d.addEventListener('cancel', e => e.preventDefault());
+    let pick = '';
+    const open = () => {
+      document.body.appendChild(d); d.showModal();
+      UI.lookList(d.querySelector('#lkList'), '', id => { pick = id; T.setLook(id, false); const b = d.querySelector('#lkOk'); b.disabled = false; b.textContent = 'Use this look'; });
+      d.querySelector('#lkOk').onclick = () => { if (pick) { T.setLook(pick); d.close(); d.remove(); } };
+    };
+    if (document.body) open(); else document.addEventListener('DOMContentLoaded', open);
+  }
+
   /* ---------- tab bar ---------- */
   const icons = {
     home: '<path d="M4 13 16 4l12 9v14H19v-8h-6v8H4z"/>',
@@ -61,7 +84,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');

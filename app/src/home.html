@@ -32,7 +32,7 @@ a.tile .ic svg{width:34px;height:34px}
 a.tile b{display:block;font-size:18px;line-height:1.15}
 a.tile span{display:block;color:var(--soft);font-size:13.5px;line-height:1.3;margin-top:3px}
 a.tile.wide{grid-column:1/-1;aspect-ratio:auto;flex-direction:row;align-items:center;justify-content:flex-start}
-a.tile.wide .ic{background:var(--red);color:#fff}
+a.tile.wide .ic{background:var(--fill);color:var(--on)}
 .sec{display:flex;justify-content:space-between;align-items:baseline;margin:24px 4px 10px}
 .sec h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:0}
 .sec a{color:var(--red);font-weight:700;font-size:15px;text-decoration:none}
@@ -77,7 +77,7 @@ const out = d.quotes.filter(q => ['Draft', 'Sent'].includes(q.status));
 $('sOpen').textContent = T.gbp(out.reduce((t, q) => t + q.total, 0));
 $('sOpenL').textContent = out.length === 1 ? '1 quote out' : out.length + ' quotes out';
 const ow = T.owed();
-if (ow.late.length) $('alert').innerHTML = `<a class="card link row" href="business.html" style="border-color:var(--red);margin-bottom:12px"><span class="grow"><b style="color:var(--red)">${ow.late.length === 1 ? '1 invoice is overdue' : ow.late.length + ' invoices are overdue'}</b><br><span class="muted">${T.gbp(ow.overdue)} to chase. Tap to send reminders.</span></span>›</a>`;
+if (ow.late.length) $('alert').innerHTML = `<a class="card link row" href="business.html" style="border-color:var(--bad);margin-bottom:12px"><span class="grow"><b style="color:var(--bad)">${ow.late.length === 1 ? '1 invoice is overdue' : ow.late.length + ' invoices are overdue'}</b><br><span class="muted">${T.gbp(ow.overdue)} to chase. Tap to send reminders.</span></span>›</a>`;
 else if (ow.open.length) $('alert').innerHTML = `<a class="card link row" href="business.html" style="margin-bottom:12px"><span class="grow"><b>${T.gbp(ow.owed)} owed to you</b><br><span class="muted">${ow.open.length === 1 ? '1 invoice' : ow.open.length + ' invoices'} waiting to be paid.</span></span>›</a>`;
 $('sWork').textContent = d.jobs.filter(j => j.status === 'In progress').length;
 const rec = d.jobs.slice().sort((a, b) => b.updated - a.updated).slice(0, 3);

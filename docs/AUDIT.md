@@ -20,7 +20,8 @@ Written at the start of Milestone 1 (14 December 2026), as the product blueprint
 | Business / Customers | Owed and overdue totals, invoice list, quote list; customer list |
 | Quote | Printable quote with business details, editable lines, VAT, expiry, terms, status; PDF in the app, print on the web |
 | Invoice | Printable invoice (deposit, stage, final, extra), payments, overdue status, reminder messages to text or email, PDF in the app |
-| Profile | Business details, how to pay, due days, quote terms, backup, restore, erase |
+| Look picker | First launch asks for one of four looks (Hi-vis, Blueprint, Clean, Night shift); changeable in Profile. Stored in the profile, so backups keep it |
+| Profile | Looks, business details, how to pay, due days, quote terms, backup, restore, erase |
 
 ## Missing against the blueprint (not built yet)
 Expenses, profit per job, photos on jobs, scheduling and tasks, teams and permissions, customer sign-off link, other trades, sheet-material (2D) optimiser, supplier prices, accounts and cloud sync, AI.

@@ -14,8 +14,8 @@ header.top .sample{display:none}
 .apphome{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:inherit;text-decoration:none;padding:4px 0 10px;font-size:16px}
 
 /* buttons: chunkier for site use */
-.btn{min-height:48px!important;border-radius:12px!important;font-weight:600}
-.btn.main{background:var(--red,#c63b22)!important;border-color:var(--red,#c63b22)!important;color:#fff!important}
+.btn{min-height:48px!important;border-radius:var(--rb)!important;font-weight:600}
+.btn.main{background:var(--fill)!important;border-color:var(--fillbd)!important;color:var(--on)!important}
 
 /* bottom tab bar */
 nav.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;
@@ -23,9 +23,9 @@ nav.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;
   background:var(--bar);border-top:1px solid var(--rule,var(--line,#e6dccb));
   box-shadow:0 -6px 18px rgba(60,40,10,.08)}
 nav.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:var(--soft);text-decoration:none;font:600 12px/1 Archivo,system-ui,sans-serif;letter-spacing:.02em}
+  color:var(--taboff);text-decoration:none;font:600 12px/1 Archivo,system-ui,sans-serif;letter-spacing:.02em}
 nav.tabbar a svg{width:26px;height:26px}
-nav.tabbar a[aria-current=page]{color:var(--red,#c63b22)}
+nav.tabbar a[aria-current=page]{color:var(--tabon)}
 nav.tabbar a[aria-current=page] svg{stroke-width:2.6}
 @media (min-width:700px){nav.tabbar{left:50%;right:auto;width:520px;transform:translateX(-50%);border-radius:18px 18px 0 0;border:1px solid var(--rule,var(--line,#e6dccb));border-bottom:0}}
 
@@ -40,7 +40,7 @@ body.tt header.app p{margin:0;opacity:.8;font-size:15px}
 body.tt main{padding:18px 16px 8px}
 body.tt h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);margin:22px 4px 10px}
 body.tt p{margin:0 0 10px}
-.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card{background:var(--card);border:var(--bw) solid var(--rule);border-radius:var(--rc);padding:14px 16px;margin-bottom:12px}
 .card.link{display:block;color:var(--ink);text-decoration:none}
 .card b{font-weight:700}
 .muted{color:var(--soft);font-size:14px}
@@ -51,8 +51,8 @@ body.tt label.f{display:block;margin-bottom:12px;font-size:14px;font-weight:600;
 body.tt label.f>input,body.tt label.f>select,body.tt label.f>textarea{display:block;width:100%;margin-top:4px;min-height:46px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:400}
 body.tt textarea{min-height:90px;resize:vertical}
 body.tt .btn{min-height:48px;padding:8px 18px;border-radius:12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);font:600 16px Archivo,system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-body.tt .btn.main{background:var(--red);border-color:var(--red);color:#fff}
-body.tt .btn.danger{color:var(--red)}
+body.tt .btn.main{background:var(--fill);border-color:var(--fillbd);color:var(--on)}
+body.tt .btn.danger{color:var(--bad)}
 body.tt .btn.small{min-height:38px;padding:4px 12px;font-size:14px;border-radius:10px}
 body.tt .btn[disabled]{opacity:.45;cursor:not-allowed}
 .pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--tint);color:var(--red);font-size:12.5px;font-weight:700;white-space:nowrap}
@@ -96,9 +96,59 @@ dialog.sheet h3{margin:0 0 12px;font-size:20px}
 .card.link.row{display:flex;align-items:center;gap:12px}
 
 /* Look at vs tap: flat tinted tiles are readouts, raised white cards with a ledge and an arrow are buttons */
-.stat{background:var(--tint)!important;border:0!important;border-radius:14px!important;padding:10px 14px!important}
+.stat{background:var(--stat)!important;border:var(--statborder)!important;border-radius:14px!important;padding:10px 14px!important}
 .stat b{font-size:22px!important}
-.card.link,a.tile,#jobs a{box-shadow:0 2px 0 var(--rule)}
+.card.link,a.tile,#jobs a{box-shadow:var(--ledge);border-color:var(--tap)!important;border-width:var(--bw)}
 .card.link:active,#jobs a:active{transform:scale(.985)}
 .card.link:not(.row){position:relative;padding-right:36px}
 .card.link:not(.row)::after{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--soft)}
+
+/* ---------- looks: picked on first launch, changed in Profile ---------- */
+:root{--fill:var(--red);--fillbd:var(--fill);--on:#fff;--bad:var(--red);--tabon:var(--red);--taboff:var(--soft);--rc:16px;--rb:12px;--bw:1px;--tap:var(--rule);--ledge:0 2px 0 var(--rule);--stat:var(--tint);--statborder:0;--font:Archivo,system-ui,sans-serif;--hfont:var(--font);--numfont:var(--font);--headink:var(--ink)}
+html[data-look] body,html[data-look] :is(input,select,textarea,button,.btn){font-family:var(--font)!important}
+html[data-look] :is(h1,h2,h3){font-family:var(--hfont)}
+html[data-look] .stat b{font-family:var(--numfont)}
+html[data-look] header.app,html[data-look] header.top{color:var(--headink);border-radius:0!important}
+html[data-look] .card.doc{background:#fff!important;color:#1c1915!important;border-color:#cfcabf!important;box-shadow:none}
+html[data-look] nav.tabbar{border-radius:0}
+
+html[data-look=hivis]{--artbg:#FFE680;--bg:#F4F2EC;--ink:#141413;--soft:#4A473F;--ply:#141413;--card:#fff;--rule:#CFCBC0;--tap:#141413;--red:#7A5F00;--tint:#FFF2B8;--ok:#1B6B2E;--bad:#B42318;--fill:#FFC800;--fillbd:#141413;--on:#141413;--bar:#141413;--tabon:#FFC800;--taboff:#CFCBC0;--rc:14px;--rb:12px;--bw:2px;--ledge:0 3px 0 #141413;--stat:#E6E3DA;--grain:transparent;--headink:#fff;--wood:#d9b77c;--line:#7a5a2c;color-scheme:light}
+html[data-look=hivis] header.app,html[data-look=hivis] header.top{position:relative;padding-bottom:34px!important}
+html[data-look=hivis] header.app::after,html[data-look=hivis] header.top::after{content:'';position:absolute;left:0;right:0;bottom:0;height:10px;background:repeating-linear-gradient(135deg,#FFC800 0 12px,#141413 12px 24px)}
+html[data-look=hivis] .tag{color:#FFC800}
+html[data-look=hivis] h1,html[data-look=hivis] .stat b{font-weight:800}
+html[data-look=hivis] nav.tabbar{border-top:4px solid #FFC800}
+html[data-look=hivis] .pill.grey{background:#CFCBC0;color:#141413}
+html[data-look=hivis] .pill{font-weight:800}
+
+html[data-look=blueprint]{--artbg:#1E4574;--bg:#0E2745;--ink:#EAF3FF;--soft:#9DB8D9;--ply:transparent;--card:#16365F;--rule:#3F6595;--tap:#EAF3FF;--red:#6FD3FF;--tint:#1E4574;--ok:#7EE0A0;--bad:#FF8A65;--fill:#6FD3FF;--on:#0E2745;--bar:#081A32;--tabon:#6FD3FF;--taboff:#9DB8D9;--rc:6px;--rb:6px;--bw:1.5px;--ledge:3px 3px 0 #06162B;--stat:transparent;--statborder:1.5px dashed #6C8DB5;--grain:transparent;--font:'Space Grotesk',system-ui,sans-serif;--numfont:'IBM Plex Mono',monospace;--wood:#2E6A99;--line:#6FD3FF;color-scheme:dark}
+html[data-look=blueprint] body{background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:20px 20px}
+html[data-look=blueprint] header.app,html[data-look=blueprint] header.top{border-bottom:1.5px solid #3F6595}
+html[data-look=blueprint] nav.tabbar{border-top:1.5px solid #6FD3FF}
+html[data-look=blueprint] .tag{font-family:'IBM Plex Mono',monospace!important;text-transform:uppercase;font-size:13px}
+html[data-look=blueprint] .stat b{font-size:22px!important;font-weight:600}
+html[data-look=blueprint] .pill{border-radius:3px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;font-size:11.5px}
+
+html[data-look=clean]{--artbg:#E6F3EC;--bg:#FAFAF8;--ink:#16181D;--soft:#5E6068;--ply:#FAFAF8;--card:#fff;--rule:#E7E6E0;--tap:#E7E6E0;--red:#1F7A4D;--tint:#E6F3EC;--ok:#1F7A4D;--bad:#B42318;--fill:#1F7A4D;--on:#fff;--bar:#fff;--tabon:#1F7A4D;--taboff:#6B6D75;--rc:14px;--rb:14px;--bw:1px;--ledge:none;--stat:#F0F0EB;--grain:transparent;--font:Inter,system-ui,sans-serif;--wood:#d9b77c;--line:#7a5a2c;color-scheme:light}
+html[data-look=clean] h1{letter-spacing:-.02em;font-weight:700}
+html[data-look=clean] .stat b{font-weight:700;letter-spacing:-.02em}
+
+html[data-look=night]{--artbg:#2E2A22;--bg:#15171A;--ink:#F2EFEA;--soft:#A9A59C;--ply:#15171A;--card:#23272D;--rule:#2E333A;--tap:#2E333A;--red:#F5A03A;--tint:#3A2E1B;--ok:#7CCF80;--bad:#FFB4AA;--fill:#F5A03A;--on:#15171A;--bar:#0E1012;--tabon:#F5A03A;--taboff:#A9A59C;--rc:12px;--rb:12px;--bw:0px;--ledge:inset 0 1px 0 rgba(255,255,255,.09),0 3px 0 #090A0C;--stat:#0E1012;--grain:transparent;--font:Barlow,system-ui,sans-serif;--hfont:'Barlow Condensed',Barlow,sans-serif;--numfont:'Barlow Condensed',Barlow,sans-serif;--wood:#8a6a3c;--line:#d9b77c;color-scheme:dark}
+html[data-look=night] h1{text-transform:uppercase;letter-spacing:.02em;font-weight:700}
+html[data-look=night] h2{letter-spacing:.12em;font-weight:600}
+html[data-look=night] .stat b{font-size:30px!important;font-weight:700}
+html[data-look=night] .card:not(.link){border:1px solid var(--rule)}
+
+/* the look picker: a first-launch screen and the list in Profile */
+dialog.lookdlg{border:0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;overflow:auto;font-family:var(--font)}
+dialog.lookdlg::backdrop{background:var(--bg)}
+.lookin{max-width:520px;margin:0 auto}
+.lookin h3{font-size:28px;line-height:1.1;margin:8px 0 6px}
+label.lookopt{display:flex;align-items:center;gap:14px;padding:12px;border:2px solid var(--rule);border-radius:16px;margin:0 0 12px;background:var(--card);cursor:pointer;color:var(--ink)}
+label.lookopt:has(input:checked){border-color:var(--red);outline:2px solid var(--red);outline-offset:1px}
+label.lookopt input{accent-color:var(--red);width:22px;height:22px;flex:none;margin:0}
+label.lookopt b{display:block;font-size:18px}
+label.lookopt span.d{display:block;color:var(--soft);font-size:14px;line-height:1.35}
+.minimock{display:block;position:relative;width:60px;height:88px;border-radius:9px;overflow:hidden;flex:none;border:1px solid rgba(128,128,128,.5)}
+.minimock i{position:absolute;display:block}
+dialog.lookdlg .btn[disabled]{opacity:.45;cursor:not-allowed}

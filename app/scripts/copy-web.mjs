@@ -10,12 +10,15 @@ const www = join(app, 'www');
 rmSync(www, {recursive: true, force: true});
 mkdirSync(join(www, 'fonts'), {recursive: true});
 
-const fontDir = join(app, 'node_modules/@fontsource/archivo/files');
+const fonts = [['archivo', 'Archivo', [400, 500, 700]], ['inter', 'Inter', [400, 500, 600, 700]], ['barlow', 'Barlow', [500, 600, 700]],
+  ['barlow-condensed', 'Barlow Condensed', [600, 700]], ['space-grotesk', 'Space Grotesk', [500, 700]], ['ibm-plex-mono', 'IBM Plex Mono', [500, 600]]];
 let fontsCss = '';
-for (const w of [400, 500, 700]) {
-  const f = `archivo-latin-${w}-normal.woff2`;
-  copyFileSync(join(fontDir, f), join(www, 'fonts', f));
-  fontsCss += `@font-face{font-family:Archivo;font-style:normal;font-weight:${w};font-display:swap;src:url(fonts/${f}) format("woff2")}\n`;
+for (const [pkg, family, weights] of fonts) {
+  for (const w of weights) {
+    const f = `${pkg}-latin-${w}-normal.woff2`;
+    copyFileSync(join(app, 'node_modules/@fontsource', pkg, 'files', f), join(www, 'fonts', f));
+    fontsCss += `@font-face{font-family:"${family}";font-style:normal;font-weight:${w};font-display:swap;src:url(fonts/${f}) format("woff2")}\n`;
+  }
 }
 writeFileSync(join(www, 'fonts.css'), fontsCss);
 

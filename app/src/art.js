@@ -1,7 +1,7 @@
 /* Trade Tools illustrations: original line-and-wood drawings in the app palette.
    Put <div data-art="measure"></div> anywhere and this fills it in. */
 (() => {
-  const W = 'var(--wood,#d9b77c)', I = 'var(--ink,#1c1915)', R = 'var(--red,#c63b22)', P = 'var(--ply,#e8cf9f)', C = 'var(--card,#fff)', S = 'var(--soft,#6b6257)';
+  const W = 'var(--wood,#d9b77c)', I = 'var(--ink,#1c1915)', R = 'var(--red,#c63b22)', P = 'var(--artbg,var(--ply,#e8cf9f))', C = 'var(--card,#fff)', S = 'var(--soft,#6b6257)';
   const svg = (inner, label) => `<svg viewBox="0 0 160 110" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">${inner}</svg>`;
   const phone = (x, y) => `<rect x="${x}" y="${y}" width="34" height="62" rx="6" fill="${I}"/><rect x="${x + 3}" y="${y + 6}" width="28" height="50" rx="2" fill="${C}"/>`;
   const art = {

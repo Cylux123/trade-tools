@@ -35,7 +35,7 @@ $('sAcc').textContent = T.gbp(sum(acc)); $('sAccL').textContent = acc.length ===
 const ow = T.owed(), n = (l, w) => l.length === 1 ? '1 ' + w : l.length + ' ' + w + 's';
 $('sOwed').textContent = T.gbp(ow.owed); $('sOwedL').textContent = ow.open.length ? 'owed on ' + n(ow.open, 'invoice') : 'Owed to you';
 $('sLate').textContent = T.gbp(ow.overdue); $('sLateL').textContent = ow.late.length ? n(ow.late, 'invoice') + ' overdue' : 'Nothing overdue';
-if (ow.late.length) $('sLate').style.color = 'var(--red)';
+if (ow.late.length) $('sLate').style.color = 'var(--bad)';
 const rank = i => ({Overdue: 0, 'Part paid': 1, Sent: 1, Draft: 2, Paid: 3}[T.invStatus(i)]);
 const invs = d.invoices.slice().sort((a, b) => rank(a) - rank(b) || a.due - b.due);
 $('iempty').hidden = invs.length > 0;

@@ -11,7 +11,7 @@
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
     v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
-    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: ''}
+    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: ''}
   });
 
   let data;
@@ -37,8 +37,19 @@
     }).catch(() => {});
   }
 
+  /* The look (colours and style) is chosen on first launch and can be changed in Profile. */
+  const LOOKS = [
+    {id: 'hivis', name: 'Hi-vis', blurb: 'Safety yellow and black. Big and bold, easy to read in sunlight and with gloves on.', bg: '#F4F2EC', head: '#141413', card: '#fff', fill: '#FFC800', ink: '#141413', bar: '#141413', line: '#141413'},
+    {id: 'blueprint', name: 'Blueprint', blurb: 'Deep blue with grid paper and drawing-style numbers. A technical, drawing-board feel.', bg: '#0E2745', head: '#0E2745', card: '#16365F', fill: '#6FD3FF', ink: '#EAF3FF', bar: '#081A32', line: '#EAF3FF'},
+    {id: 'clean', name: 'Clean', blurb: 'Light and calm, with green for money. Closest to a normal iPhone app.', bg: '#FAFAF8', head: '#FAFAF8', card: '#fff', fill: '#1F7A4D', ink: '#16181D', bar: '#fff', line: '#E7E6E0'},
+    {id: 'night', name: 'Night shift', blurb: 'Dark charcoal and timber orange. Easy on the eyes early, late and in the van.', bg: '#15171A', head: '#15171A', card: '#23272D', fill: '#F5A03A', ink: '#F2EFEA', bar: '#0E1012', line: '#2E333A'}
+  ];
+  const applyLook = id => { if (LOOKS.some(l => l.id === id)) document.documentElement.dataset.look = id; else delete document.documentElement.dataset.look; };
+  applyLook(data.profile.look);
+
   const T = {
-    data: () => data, save, uid, native, STATUSES,
+    data: () => data, LOOKS,
+    setLook(id, keep = true) { applyLook(id); if (keep) { data.profile.look = id; save(); } }, save, uid, native, STATUSES,
     gbp: n => (+n || 0).toLocaleString('en-GB', {style: 'currency', currency: 'GBP'}),
     day: t => new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}),
     short: t => new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}),
