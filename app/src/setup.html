@@ -3,58 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Set your prices · Trade Tools</title>
+<title>Set up your prices · Trade Tools</title>
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <script src="store.js"></script>
-<style>.tabbar{display:none!important}.linkbtn{background:none;border:0;padding:12px 4px;color:var(--red);font:inherit;font-weight:600;font-size:15px;min-height:44px}
-.pr{display:grid;grid-template-columns:1fr 104px;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--rule)}
-.pr:first-of-type{border-top:0}
-.pr input{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
-.pr .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.pr .nm small{color:var(--soft);font-size:12.5px;padding-left:2px}
-.pr .money{position:relative}.pr .money span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--soft);pointer-events:none}.pr .money input{padding-left:22px;text-align:right}
-.card h2{margin:14px 0 2px}.card h2:first-child{margin-top:0}</style>
+<style>.tabbar{display:none!important}
+.q{display:flex;gap:12px;align-items:flex-start;margin:0 0 4px}.q b{display:block;font-size:17px}.q small{display:block;color:var(--soft);font-size:13.5px;margin-top:2px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--fill);color:var(--on);font-weight:700;font-size:14px;flex:none;margin-top:2px}
+.card .chips{flex-wrap:wrap;overflow:visible;padding-bottom:0}
+.prev .prow{cursor:default}.prev .prow:last-child{border-bottom:0}</style>
 </head>
 <body class="tt">
 <div class="shell">
-<header class="app"><h1>Set your prices</h1><p>Before you start</p></header>
+<header class="app"><h1>Set up your prices</h1><p>Four quick choices. No typing.</p></header>
 <main>
-<p style="margin:0 0 6px">Here is a standard list for carpentry and building, so you don't start from a blank page. It goes into your quotes.</p>
-<p style="margin:0 0 6px"><b>These prices are only examples, before VAT.</b> Change each one to what you really pay and charge. Clear a price to leave that item out.</p>
-<p class="muted" style="margin:0 0 12px">You can change all of this later in <b>Profile → My prices</b>.</p>
-<div class="card" id="list"></div>
-<div class="row" style="margin:6px 0 14px"><button class="btn small" id="add" type="button">＋ Add another</button></div>
-<div class="row" style="margin-bottom:10px"><button class="btn main grow" id="save" type="button">Save and continue</button></div>
+<div class="card"><div class="q"><span class="num">1</span><div><b>Your day rate</b><small>Prices all your labour. Many UK carpenters charge £160–£280 a day for site work (Trade2Base guide, 2026).</small></div></div>
+<div id="s1" style="margin-top:10px"></div></div>
+<div class="card"><div class="q"><span class="num">2</span><div><b>Markup on materials</b><small>Added to what you pay the merchant.</small></div></div>
+<div class="chips" id="s2" style="margin-top:10px"></div></div>
+<div class="card"><div class="q"><span class="num">3</span><div><b>Are you VAT registered?</b><small>If yes, new quotes add VAT at 20%.</small></div></div>
+<div class="segc" id="s3" style="margin-top:10px"><button type="button" data-v="0">No</button><button type="button" data-v="1">Yes</button></div></div>
+<div class="card"><div class="q"><span class="num">4</span><div><b>Your merchant's prices</b><small>Compared with the starting list below. Two are Travis Perkins retail prices checked on 15 Dec 2026; the rest are rough examples.</small></div></div>
+<div class="segc" id="s4" style="margin-top:10px"><button type="button" data-m="0.9">Cheaper</button><button type="button" data-m="1">About the same</button><button type="button" data-m="1.1">Dearer</button></div>
+<div class="prev" id="pv"></div></div>
+<p class="muted" style="margin:4px 2px 12px">You get a full price list and ready-made job prices (stud wall per m², hang a door, skirting per metre and more). Change any of it later in <b>Profile → My prices</b>.</p>
+<div class="row" style="margin-bottom:10px"><button class="btn main grow" id="save" type="button">Save and start</button></div>
 <div style="text-align:center"><button class="linkbtn" id="skip" type="button">Skip for now</button></div>
 </main></div>
 <script src="app.js"></script>
 <script>
 
-const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
-const pr = T.data().profile;
-/* every row starts from the standard list; rows added here have a name box and a unit box instead */
-const rows = T.STARTER.map(r => Object.assign({}, r, {price: r.price.toFixed(2)}));
-function draw() {
-  let grp = null;
-  $('list').innerHTML = rows.map((p, n) => {
-    const h = p.grp && p.grp !== grp ? `<h2>${esc(p.grp)}</h2>` : ''; if (p.grp) grp = p.grp;
-    const name = p.custom ? `<input class="d" type="text" value="${esc(p.name)}" placeholder="Name, e.g. 12 mm ply" aria-label="Name"><input class="u" type="text" value="${esc(p.unit)}" placeholder="Unit, e.g. sheets" aria-label="Unit" autocapitalize="none" autocomplete="off">`
-      : `<input class="d" type="text" value="${esc(p.name)}" aria-label="Name"><small>per ${esc({days: 'day', hours: 'hour', sheets: 'sheet', bags: 'bag', boxes: 'box'}[p.unit] || p.unit)}</small>`;
-    return `${h}<div class="pr" data-n="${n}"><div class="nm">${name}</div><div class="money"><span>£</span><input class="a" type="number" inputmode="decimal" step="any" value="${esc(p.price)}" placeholder="0.00" aria-label="Price each in pounds"></div></div>`;
-  }).join('');
-}
-$('list').addEventListener('input', e => {
-  const row = e.target.closest('.pr'), c = e.target.classList, p = row && rows[+row.dataset.n]; if (!p) return;
-  if (c.contains('d')) p.name = e.target.value; else if (c.contains('u')) p.unit = e.target.value.trim(); else if (c.contains('a')) p.price = e.target.value;
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), money = T.gbp, P = UI.priceText;
+const pr = T.data().profile, r = T.rates();
+let day = r.dayRate, mk = r.markup, vat = !!r.vatReg, mult = 1;
+$('s1').innerHTML = UI.stepper('day', day, {pre: '£', step: 10, label: 'Day rate in pounds'}) + `<div class="chips" style="flex-wrap:wrap;padding:0">${[180, 200, 220, 250, 280].map(v => `<button type="button" class="chip" data-day="${v}">£${v}</button>`).join('')}</div>`;
+$('s2').innerHTML = [0, 10, 15, 20, 25].map(v => `<button type="button" class="chip" data-mk="${v}">${v}%</button>`).join('');
+const sel = () => {
+  $('s1').querySelectorAll('[data-day]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.day === day)));
+  $('s2').querySelectorAll('[data-mk]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mk === mk)));
+  $('s3').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === '1') === vat)));
+  $('s4').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === mult)));
+  /* a few examples of what the customer would pay */
+  const ex = [['cls89', 'timber'], ['pb2412', 'board'], ['door', 'door']].map(([k, ic]) => { const s = T.STARTER.find(x => x.key === k); const cost = T.p2(s.price * mult); return `<div class="prow"><span class="itile">${UI.icon(ic)}</span><span class="pm"><b>${s.name}</b><small>you pay ${P(cost)} ${UI.per(s.unit)}</small></span><b class="pp">${P(T.p2(cost * (1 + mk / 100)))}</b></div>`; });
+  ex.push(`<div class="prow"><span class="itile">${UI.icon('labour')}</span><span class="pm"><b>Your labour</b><small>${money(day / 8)} an hour</small></span><b class="pp">${money(day)}/day</b></div>`);
+  $('pv').innerHTML = '<p class="lbl" style="display:flex;justify-content:space-between"><span>Examples</span><span>Customer pays</span></p>' + ex.join('');
+};
+UI.stepBind($('s1'));
+$('s1').addEventListener('input', e => { if (e.target.id === 'day') { day = Math.max(0, +e.target.value || 0); sel(); } });
+document.querySelector('main').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.day) { day = +b.dataset.day; $('day').value = day; }
+  if (b.dataset.mk != null) mk = +b.dataset.mk;
+  if (b.dataset.v != null) vat = b.dataset.v === '1';
+  if (b.dataset.m) mult = +b.dataset.m;
+  sel();
 });
-$('add').onclick = () => { rows.push({grp: 'Your own', custom: true, name: '', unit: '', price: ''}); draw(); const l = $('list').querySelectorAll('.pr .d'); l[l.length - 1].focus(); };
 const finish = msg => { pr.setupDone = true; T.save(); if (msg) sessionStorage.setItem('tt-toast', msg); location.replace('index.html'); };
 $('save').onclick = () => {
-  const r = T.priceSave(rows.map(p => ({d: p.name, unit: p.unit, price: p.price})));
-  finish(r.added ? `Saved ${r.added} price${r.added === 1 ? '' : 's'}. Change them any time in Profile → My prices.` : 'No prices saved. Add them any time in Profile → My prices.');
+  r.dayRate = day; r.markup = mk; r.vatReg = vat;
+  T.priceAddStarter(mult); T.kits();
+  finish('Your prices are set. Change them any time in Profile → My prices.');
 };
-$('skip').onclick = () => finish('Add your prices any time in Profile → My prices.');
-draw();
+$('skip').onclick = () => { T.priceAddStarter(1); T.kits(); finish('Starting prices added. Change them any time in Profile → My prices.'); };
+sel();
 
 </script>
 </body>

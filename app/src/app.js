@@ -19,7 +19,7 @@
   T.VAT_RATES = [{rate: 20, name: 'standard'}, {rate: 5, name: 'reduced'}, {rate: 0, name: 'zero-rated'}];
   T.mkLine = (d, qty, unit, price, vat) => { const l = {d: d || '', qty: +qty || 0, unit: unit || '', price: p4(price)}; if (vat != null && vat !== '') l.vat = +vat; l.amt = p2(l.qty * l.price); return l; };
   T.lineAmt = i => (i.qty != null && i.price != null) ? p2((+i.qty || 0) * (+i.price || 0)) : p2(i.amt);
-  T.p4 = p4;
+  T.p4 = p4; T.p2 = p2;
   T.fixLines = items => items.forEach(i => { if (i.qty == null || i.price == null) { i.qty = 1; i.price = p4(i.amt); i.unit = i.unit || ''; } i.amt = T.lineAmt(i); });
   T.copyLines = items => items.map(i => { const c = {d: i.d, qty: i.qty, unit: i.unit || '', price: i.price, amt: T.lineAmt(i)}; if (i.vat != null && i.vat !== '') c.vat = +i.vat; if (c.qty == null || c.price == null) { c.qty = 1; c.price = p4(i.amt); } return c; });
   T.docRate = d => d.vatRate != null && d.vatRate !== '' ? +d.vatRate : 20;
@@ -216,9 +216,9 @@
       if (!job || !window.__plan) return;
       const {s, r, mk, order} = window.__plan, b = r.best;
       /* each line is quantity × price each, so the price, name and quantity can all be changed on the quote */
-      const items = [T.mkLine(`Timber ${s.timber}`, +b.metres.toFixed(3), 'm', (+s.ppm || 0) * mk)];
-      if (r.sheets) items.push(T.mkLine(`Plasterboard ${s.sheet.replace('x', ' × ')}`, r.sheets, 'sheets', (+s.bprice || 0) * mk));
-      if (r.boxes) items.push(T.mkLine('Screws and fixings', r.boxes, r.boxes === 1 ? 'box' : 'boxes', (+s.boxp || 0) * mk));
+      const items = [T.mkLine(`Timber ${s.timber}`, +b.metres.toFixed(3), 'm', p2((+s.ppm || 0) * mk))];
+      if (r.sheets) items.push(T.mkLine(`Plasterboard ${s.sheet.replace('x', ' × ')}`, r.sheets, 'sheets', p2((+s.bprice || 0) * mk)));
+      if (r.boxes) items.push(T.mkLine('Screws and fixings', r.boxes, r.boxes === 1 ? 'box' : 'boxes', p2((+s.boxp || 0) * mk)));
       items.push(T.mkLine('Labour', +s.days || 0, 'days', +s.rate || 0));
       const count = {};
       b.bins.forEach(bin => bin.items.forEach(p => { count[p.len] = (count[p.len] || 0) + 1; }));
@@ -330,7 +330,7 @@
   T.makeInvoice = (j, q, kind, o = {}) => {
     const d = T.data(), pr = d.profile, c = T.customer(j.customerId) || {};
     const earlier = q ? d.invoices.filter(i => i.quoteId === q.id && (i.kind === 'deposit' || i.kind === 'stage')) : [];
-    let items, label, vatOn = q ? q.vatOn : !!pr.vatNo, vatRate = q ? T.docRate(q) : 20;
+    let items, label, vatOn = q ? q.vatOn : !!T.rates().vatReg, vatRate = q ? T.docRate(q) : 20;
     if ((kind === 'deposit' || kind === 'stage') && q) {
       const pct = Math.min(100, Math.max(0.1, +o.pct || 30));
       label = o.label || (kind === 'deposit' ? 'Deposit' : 'Stage payment');
@@ -361,7 +361,7 @@
     const e = {
       id: T.uid(), no: 'EX-' + String(++d.exn).padStart(4, '0'), jobId: j.id, title: T.jobTitle(j), site: j.site || c.address || '',
       customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
-      items: [T.mkLine('', 1, '', 0)], vatOn: q ? q.vatOn : !!d.profile.vatNo, vatRate: q ? T.docRate(q) : 20, status: 'Draft', created: now, sent: 0, decided: 0, signedBy: '', sig: '', invoiceId: '', notes: ''
+      items: [T.mkLine('', 1, '', 0)], vatOn: q ? q.vatOn : !!T.rates().vatReg, vatRate: q ? T.docRate(q) : 20, status: 'Draft', created: now, sent: 0, decided: 0, signedBy: '', sig: '', invoiceId: '', notes: ''
     };
     Object.assign(e, T.totals(e));
     d.extras.unshift(e); j.updated = now; T.save();
@@ -378,34 +378,130 @@
     try { await navigator.clipboard.writeText(text); UI.toast(done || 'Text copied'); } catch (e) { UI.toast('Copy blocked here'); }
   };
 
-  /* ---------- my prices: materials and rates saved once, added to any quote in a tap ---------- */
+  /* ---------- price book: what you pay and what you charge, in categories with icons, plus job prices built from it ---------- */
+  const ICONS = {
+    labour: '<path d="M3 17h18v2.6H3z"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M10 10.6V7.4h4v3.2"/>',
+    hour: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    timber: '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6 11.2c2.5-1.2 5 1.2 7.5 0M6 13.6h4.5M14.5 13.6H18"/>',
+    board: '<rect x="4" y="3" width="16" height="18" rx="1.2"/><path d="M4 7.5h16M8.5 12h7M8.5 15.5h4"/>',
+    screw: '<path d="M8 3.5h8M9.6 5.5h4.8l-.6 2.2h-3.6z"/><path d="M10.2 7.7v9.8L12 21l1.8-3.5V7.7"/><path d="M10.2 10.2l3.6 1.3M10.2 13.2l3.6 1.3M10.2 16.2l3.6 1.3"/>',
+    bucket: '<path d="M5 8.5h14l-1.6 11.5H6.6z"/><path d="M7.5 8.5a4.5 4.5 0 0 1 9 0"/><path d="M8 13h8"/>',
+    door: '<path d="M6 21V3.5h12V21"/><path d="M4 21h16"/><circle cx="15" cy="12.5" r="1"/>',
+    insul: '<path d="M3 7.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 12.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 17.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/>',
+    skip: '<path d="M2.5 9h19l-2.2 10H4.7z"/><path d="M6.5 9l1.3-4h8.4l1.3 4"/><path d="M8 13h8"/>',
+    wall: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8.5 4v16M15.5 4v16M8.5 11.5h7"/>',
+    loft: '<path d="M2.5 13 12 5l9.5 8"/><path d="M5.5 11v9h13v-9"/><path d="M5.5 15.5h13"/>',
+    pipe: '<path d="M4 7h9a4 4 0 0 1 4 4v9"/><path d="M4 11h9v9"/>',
+    skirt: '<path d="M3 20h18"/><path d="M3 20v-6h11c2 0 3-.8 3.8-2.5H21V20"/>',
+    arch: '<path d="M5 21V3.5h14V21"/><path d="M8.5 21V7h7v14"/>',
+    tag: '<path d="M3.5 12.5V4h8.5l9 9-8.5 8.5z"/><circle cx="8" cy="8.5" r="1.5"/>'
+  };
+  T.ICONS = ICONS;
+  UI.icon = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ICONS.tag}</svg>`;
+  T.CATS = [
+    {id: 'labour', name: 'Labour', icon: 'labour'}, {id: 'timber', name: 'Timber', icon: 'timber'}, {id: 'boards', name: 'Boards', icon: 'board'},
+    {id: 'fixings', name: 'Fixings', icon: 'screw'}, {id: 'finishing', name: 'Finishing', icon: 'bucket'}, {id: 'doors', name: 'Doors', icon: 'door'},
+    {id: 'insulation', name: 'Insulation', icon: 'insul'}, {id: 'other', name: 'Other', icon: 'skip'}
+  ];
+  T.cat = id => T.CATS.find(c => c.id === id) || T.CATS[T.CATS.length - 1];
+
+  /* Starting list. Prices marked tp were read from Travis Perkins' website (retail, before VAT) on 15 Dec 2026; the rest are
+     rough examples. Kinds: mat = what you pay, your markup is added for the customer; lab = a fixed price you charge;
+     day and hour = your day rate (set once in Your rates). */
+  T.PRICE_SOURCES = {tp: 'Travis Perkins retail price before VAT, checked 15 Dec 2026'};
+  T.STARTER = [
+    ['lab_day', 'labour', 'day', 'Your day rate', 'day', 220], ['lab_hour', 'labour', 'hour', 'Your hourly rate', 'hour', 0], ['lab_mate', 'labour', 'lab', 'Labourer, day rate', 'day', 140],
+    ['cls63', 'timber', 'mat', 'CLS 38 × 63', 'm', 1.88, 'tp'], ['cls89', 'timber', 'mat', 'CLS 38 × 89', 'm', 2.72, 'tp'], ['c16_75', 'timber', 'mat', 'C16 47 × 75', 'm', 2.9], ['c16_100', 'timber', 'mat', 'C16 47 × 100', 'm', 3.6], ['c24_150', 'timber', 'mat', 'C24 47 × 150 joist', 'm', 5.4],
+    ['pb2412', 'boards', 'mat', 'Plasterboard 12.5 mm 2400 × 1200', 'sheet', 12.08, 'tp'], ['pb2409', 'boards', 'mat', 'Plasterboard 12.5 mm 2400 × 900', 'sheet', 10.5], ['pbmr', 'boards', 'mat', 'Moisture-resistant plasterboard 2400 × 1200', 'sheet', 16], ['ply18', 'boards', 'mat', 'Plywood 18 mm 2440 × 1220', 'sheet', 45], ['osb18', 'boards', 'mat', 'OSB3 18 mm 2440 × 1220', 'sheet', 28],
+    ['screws', 'fixings', 'mat', 'Drywall screws, box of 1000', 'box', 9], ['fixings', 'fixings', 'mat', 'Nails and fixings allowance', 'each', 12], ['hinges', 'fixings', 'mat', 'Door hinges', 'pair', 6], ['adhesive', 'fixings', 'mat', 'Grab adhesive', 'tube', 5],
+    ['plaster', 'finishing', 'mat', 'Multi-finish plaster 25 kg', 'bag', 12], ['skirt', 'finishing', 'mat', 'MDF skirting 18 × 119', 'm', 3.2], ['arch', 'finishing', 'mat', 'MDF architrave 18 × 69', 'm', 1.8], ['caulk', 'finishing', 'mat', 'Decorators caulk', 'tube', 3],
+    ['lining', 'doors', 'mat', 'Door lining set', 'set', 38], ['door', 'doors', 'mat', 'Internal door, standard', 'each', 70], ['latch', 'doors', 'mat', 'Latch and handle set', 'set', 18],
+    ['ins100', 'insulation', 'mat', 'Acoustic insulation 100 mm', 'm²', 4.5],
+    ['skip', 'other', 'mat', 'Skip hire, 6 yard', 'each', 280], ['waste', 'other', 'mat', 'Waste removal, van load', 'each', 60]
+  ].map(([key, cat, kind, name, unit, price, src]) => ({key, cat, kind, name, unit, price, src: src || ''}));
+
+  const rates = () => { const p = T.data().profile; if (p.dayRate == null) p.dayRate = 220; if (p.markup == null) p.markup = 15; if (p.vatReg == null) p.vatReg = !!p.vatNo; return p; };
+  T.rates = rates;
+  const guessCat = n => /labour|rate\b|day rate|hourly/i.test(n) ? 'labour' : /\bcls\b|timber|c16|c24|joist|batten|stud/i.test(n) ? 'timber' : /board|ply|osb|chipboard/i.test(n) ? 'boards'
+    : /screw|nail|fixing|hinge|adhesive|glue/i.test(n) ? 'fixings' : /plaster|skirt|archit|caulk|paint/i.test(n) ? 'finishing' : /door|lining|latch/i.test(n) ? 'doors' : /insul|wool/i.test(n) ? 'insulation' : 'other';
+  const fixItem = x => { if (!x.id) x.id = T.uid(); if (!x.kind) x.kind = 'lab'; if (!x.cat) x.cat = guessCat(x.name || ''); if (x.key == null) x.key = ''; if (x.src == null) x.src = ''; };
+  T.book = () => { const d = T.data(); d.prices = d.prices || []; d.prices.forEach(fixItem); return d.prices; };
+  /* what you pay (or charge, for labour), and what the customer pays */
+  T.cost = x => x.kind === 'day' ? +rates().dayRate || 0 : x.kind === 'hour' ? p4((+rates().dayRate || 0) / 8) : +x.price || 0;
+  T.sell = x => x.kind === 'mat' ? p2(T.cost(x) * (1 + (+rates().markup || 0) / 100)) : T.cost(x);
+  T.itemByKey = k => k ? T.book().find(x => x.key === k || x.id === k) || null : null;
+  /* add the starting list (any missing items); mult scales material prices, e.g. 0.9 for "about 10% cheaper" */
+  T.priceAddStarter = (mult = 1) => {
+    const b = T.book(); let n = 0;
+    T.STARTER.forEach(s => { if (b.some(x => x.key === s.key)) return; b.push(Object.assign({id: T.uid()}, s, {price: s.kind === 'mat' ? p2(s.price * mult) : s.price, src: mult === 1 ? s.src : ''})); n++; });
+    T.save(); return n;
+  };
+  /* move every material price up or down by pct; returns what it was so it can be undone */
+  T.priceAdjust = pct => { const before = T.book().map(x => [x.id, x.price, x.src]); T.book().forEach(x => { if (x.kind === 'mat') { x.price = p2(x.price * (1 + pct / 100)); x.src = ''; } }); T.save(); return before; };
+  T.priceRestore = before => { const b = T.book(); before.forEach(([id, p, s]) => { const x = b.find(v => v.id === id); if (x) { x.price = p; x.src = s; } }); T.save(); };
+  /* save the priced lines of a quote as fixed prices (matched by name and unit) */
   T.priceSave = lines => {
-    const d = T.data(); d.prices = d.prices || []; let added = 0, updated = 0;
+    const b = T.book(); let added = 0, updated = 0;
     lines.forEach(l => {
       const name = (l.d || '').trim(), price = p4(l.price); if (!name || !(price > 0)) return;
-      const hit = d.prices.find(x => x.name.toLowerCase() === name.toLowerCase() && (x.unit || '') === (l.unit || ''));
-      if (hit) { if (hit.price !== price) { hit.price = price; updated++; } } else { d.prices.push({id: T.uid(), name, unit: l.unit || '', price}); added++; }
+      const hit = b.find(x => x.name.toLowerCase() === name.toLowerCase() && (x.unit || '') === (l.unit || ''));
+      if (hit) { if (T.sell(hit) !== price) { if (hit.kind === 'day' || hit.kind === 'hour') return; hit.kind = 'lab'; hit.price = price; hit.src = ''; updated++; } }
+      else { b.push({id: T.uid(), key: '', name, unit: l.unit || '', price, kind: 'lab', cat: guessCat(name), src: ''}); added++; }
     });
     T.save(); return {added, updated};
   };
 
-  /* A standard starting list for UK carpentry and building, so nobody starts from a blank page. These are rough example
-     prices before VAT, not merchant prices: every one is meant to be changed to what the builder really pays and charges. */
-  T.STARTER = [
-    ['Labour', 'Carpenter, day rate', 'days', 220], ['Labour', 'Labourer, day rate', 'days', 140], ['Labour', 'Hourly rate', 'hours', 30],
-    ['Timber', 'Timber 38 × 89 CLS', 'm', 2.1], ['Timber', 'Timber 47 × 100 C24', 'm', 3.4], ['Timber', 'Timber 47 × 150 C24 (joists)', 'm', 5.2],
-    ['Boards', 'Plasterboard 12.5 mm 2400 × 1200', 'sheets', 9.5], ['Boards', 'Moisture-resistant plasterboard 2400 × 1200', 'sheets', 13.5], ['Boards', 'Plywood 18 mm 2440 × 1220', 'sheets', 42], ['Boards', 'OSB3 18 mm 2440 × 1220', 'sheets', 28],
-    ['Fixings and finishing', 'Drywall screws, box of 1000', 'box', 9], ['Fixings and finishing', 'Nails and fixings', 'box', 12], ['Fixings and finishing', 'Multi-finish plaster, 25 kg', 'bags', 12], ['Fixings and finishing', 'Skirting board MDF 18 × 119', 'm', 3.2], ['Fixings and finishing', 'Architrave MDF', 'm', 2.5],
-    ['Doors', 'Door lining set', 'each', 38], ['Doors', 'Fit internal door (labour)', 'each', 85],
-    ['Other', 'Skip hire', 'each', 280], ['Other', 'Waste removal', 'each', 60]
-  ].map(([grp, name, unit, price]) => ({grp, name, unit, price}));
-  /* add any of the standard prices that are not already saved (matched by name and unit) */
-  T.priceAddStarter = () => T.priceSave(T.STARTER.map(r => ({d: r.name, unit: r.unit, price: r.price}))).added;
+  /* Job prices: a job made of materials (quantity per unit of the job) and labour hours per unit, priced from the book.
+     The quantities are rules of thumb to start from; every one can be changed, and every quote says to check on site. */
+  T.STARTER_KITS = [
+    {key: 'k_wall', icon: 'wall', name: 'Stud wall, framed and boarded both sides', unit: 'm²', hours: 1, parts: [['cls89', 2.9], ['pb2412', 0.76], ['screws', 0.025], ['fixings', 0.05]], note: 'CLS at 600 mm centres with a row of noggins, 12.5 mm board both sides, 10% board waste.'},
+    {key: 'k_door', icon: 'door', name: 'Hang an internal door with new lining', unit: 'door', hours: 4, parts: [['lining', 1], ['door', 1], ['hinges', 1.5], ['latch', 1], ['arch', 10.4], ['fixings', 0.25]], note: 'Lining, door, one and a half pairs of hinges, latch, and architrave both sides.'},
+    {key: 'k_skirt', icon: 'skirt', name: 'Fit skirting board', unit: 'm', hours: 0.25, parts: [['skirt', 1.1], ['adhesive', 0.1], ['caulk', 0.05]], note: '10% extra skirting for cuts and joints.'},
+    {key: 'k_arch', icon: 'arch', name: 'Fit architrave', unit: 'door side', hours: 0.75, parts: [['arch', 5.2], ['caulk', 0.1]], note: 'One side of a standard door: two legs and a head.'},
+    {key: 'k_loft', icon: 'loft', name: 'Board a loft', unit: 'm²', hours: 0.4, parts: [['osb18', 0.37], ['fixings', 0.05]], note: '18 mm OSB, 10% waste. Raising the floor above the insulation is extra.'},
+    {key: 'k_pipe', icon: 'pipe', name: 'Box in pipes', unit: 'm', hours: 1, parts: [['cls63', 2.5], ['pb2412', 0.2], ['screws', 0.01], ['fixings', 0.05]], note: 'A two-sided box with a CLS frame and plasterboard.'}
+  ];
+  const kitFrom = k => Object.assign({id: T.uid()}, k, {parts: k.parts.map(([key, qty]) => ({key, qty}))});
+  T.kits = () => { const d = T.data(); if (!Array.isArray(d.kits)) d.kits = T.STARTER_KITS.map(kitFrom); return d.kits; };
+  T.kitAddStarter = () => { const ks = T.kits(); let n = 0; T.STARTER_KITS.forEach(k => { if (!ks.some(x => x.key === k.key)) { ks.push(kitFrom(k)); n++; } }); T.save(); return n; };
+  T.kitPart = p => T.itemByKey(p.key) || null;
+  T.kitCalc = (k, n = 1) => {
+    const hr = p4((+rates().dayRate || 0) / 8);
+    const parts = (k.parts || []).map(p => { const it = T.kitPart(p); return {p, it, qty: (+p.qty || 0) * n, each: it ? T.sell(it) : 0}; });
+    const mat = p2(parts.reduce((t, x) => t + x.qty * x.each, 0)), lab = p2((+k.hours || 0) * n * hr);
+    return {parts, mat, lab, total: p2(mat + lab), hours: (+k.hours || 0) * n, hr, missing: parts.filter(x => !x.it).length};
+  };
+  const COUNTED = /^(sheet|sheets|each|set|sets|box|boxes|bag|bags|tube|tubes|pair|pairs|door|doors|length|lengths|roll|rolls|pack|packs)$/i;
+  /* the quote lines for n units of a job: itemised (materials rounded up to what you can buy, then labour) or one line */
+  T.kitLines = (k, n, one) => {
+    const c = T.kitCalc(k, 1);
+    if (one) return [T.mkLine(k.name, n, k.unit, c.total)];
+    const lines = c.parts.filter(x => x.it && x.p.qty > 0).map(x => {
+      const raw = (+x.p.qty) * n, q = COUNTED.test(x.it.unit) ? Math.ceil(raw - 1e-9) : Math.ceil(raw * 10 - 1e-9) / 10;
+      return T.mkLine(x.it.name, q, x.it.unit, x.each);
+    });
+    const h = Math.ceil((+k.hours || 0) * n * 4 - 1e-9) / 4, label = 'Labour: ' + k.name.charAt(0).toLowerCase() + k.name.slice(1);
+    if (h > 0) lines.push(h >= 8 ? T.mkLine(label, Math.ceil(h / 8 * 4 - 1e-9) / 4, 'days', rates().dayRate) : T.mkLine(label, h, 'hours', c.hr));
+    return lines;
+  };
+  /* a + / − number control: UI.stepper(id, value, {pre, post, step}) and UI.stepBind(container, cb) */
+  UI.stepper = (id, v, o = {}) => `<div class="step" data-step="${o.step || 1}" data-min="${o.min != null ? o.min : 0}"><button type="button" class="sb" data-d="-1" aria-label="Less">−</button><label class="sv">${o.pre ? `<span>${esc(o.pre)}</span>` : ''}<input id="${id}" type="number" inputmode="decimal" step="any" value="${esc(v)}" aria-label="${esc(o.label || id)}">${o.post ? `<span>${esc(o.post)}</span>` : ''}</label><button type="button" class="sb" data-d="1" aria-label="More">+</button></div>`;
+  UI.stepBind = (el, cb) => {
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.sb'); if (!b) return;
+      const w = b.closest('.step'), inp = w.querySelector('input'), st = +w.dataset.step || 1, mn = +w.dataset.min;
+      const v = Math.max(mn, Math.round(((+inp.value || 0) + st * +b.dataset.d) * 1e4) / 1e4);
+      inp.value = String(+v.toFixed(4)); inp.dispatchEvent(new Event('input', {bubbles: true})); if (cb) cb(inp);
+    });
+  };
+  const unitPer = u => ({day: 'day', days: 'day', hour: 'hour', hours: 'hour', sheets: 'sheet', boxes: 'box', bags: 'bag', tubes: 'tube', pairs: 'pair', sets: 'set'}[u] || u);
+  UI.per = u => u ? 'per ' + unitPer(u) : '';
 
   /* ---------- the lines of a quote, invoice or extra-work document ---------- */
   const num = n => String(+(+n || 0).toFixed(3));
   const hasQty = i => i.qty != null && !(+i.qty === 1 && !i.unit);
-  UI.qtyText = i => num(i.qty) + (i.unit ? ' ' + i.unit : '');
+  const PLURAL = {sheet: 'sheets', box: 'boxes', bag: 'bags', tube: 'tubes', pair: 'pairs', set: 'sets', day: 'days', hour: 'hours', door: 'doors', length: 'lengths', roll: 'rolls', pack: 'packs'};
+  UI.qtyText = i => num(i.qty) + (i.unit ? ' ' + (+i.qty !== 1 && PLURAL[i.unit] ? PLURAL[i.unit] : i.unit) : '');
   /* prices show as pounds and pence, and keep a third or fourth decimal only when there is one (a screw at £0.035) */
   UI.priceText = n => { n = +n || 0; if (Math.abs(p2(n) - n) < 1e-9) return T.gbp(n); return (n < 0 ? '−' : '') + '£' + String(+Math.abs(n).toFixed(4)); };
   UI.lineText = (i, blank = 'Item') => hasQty(i) ? `${i.d || blank}: ${UI.qtyText(i)} × ${UI.priceText(i.price)} = ${T.gbp(T.lineAmt(i))}` : `${i.d || blank}: ${T.gbp(T.lineAmt(i))}`;
@@ -432,21 +528,75 @@
 <input class="d" type="text" value="${esc(i.d)}" placeholder="${esc(o.ph || 'Material or work, e.g. 12.5 mm plasterboard')}" aria-label="Description">
 <div class="g"><label>Qty<input class="q" type="number" inputmode="decimal" step="any" value="${i.qty || ''}" placeholder="0"></label><label>Unit<input class="u" type="text" list="units" value="${esc(i.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${i.price || ''}" placeholder="0.00"></label></div>
 <div class="foot">${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
-      `<div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0 6px"><button class="btn small" id="addLine" type="button">${esc(o.add || '＋ Add a line')}</button><button class="btn small" id="fromPrices" type="button">From my prices</button><button class="btn small" id="savePrices" type="button">Save lines to my prices</button></div><p class="muted" style="margin:0 0 14px;font-size:13px">${esc(o.hint || 'A minus price takes money off.')}</p>`;
+      `<div class="addbar"><button class="btn main" id="addJob" type="button">${UI.icon('wall')}Add a job</button><button class="btn" id="fromPrices" type="button">${UI.icon('tag')}From my prices</button><button class="btn" id="addLine" type="button">${esc(o.add || '＋ Blank line')}</button></div><p class="muted" style="margin:0 0 14px;font-size:13px">${esc(o.hint || 'A minus price takes money off.')} <button class="linkbtn" id="savePrices" type="button">Save these lines to my prices</button></p>`;
   };
-  /* pick one of my saved prices; cb(price) gets {name, unit, price, vat?} */
-  UI.priceSheet = cb => {
-    const list = (T.data().prices || []).filter(x => x.name).slice().sort((x, y) => x.name.localeCompare(y.name));
-    const d = UI.sheet(`<h3>My prices</h3>${list.length ? `<input id="psq" type="search" placeholder="Search" aria-label="Search my prices" style="display:block;width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;margin-bottom:8px"><div id="psl" style="max-height:46vh;overflow:auto"></div>` : '<p class="muted">Nothing saved yet. Add the materials and rates you use, or save the lines of a quote you have already priced.</p>'}
-<div class="row" style="margin-top:10px"><a class="btn grow" href="prices.html" style="display:flex;align-items:center;justify-content:center">Edit my prices</a><button class="btn" id="psno" type="button">Close</button></div>`);
+  /* pick one item from my prices; cb(item) */
+  UI.priceSheet = (cb, o = {}) => {
+    const list = T.book().filter(x => x.name);
+    const d = UI.sheet(`<h3>${esc(o.title || 'Add from my prices')}</h3>${list.length ? `<input id="psq" class="search" type="search" placeholder="Search, e.g. plasterboard" aria-label="Search my prices"><div class="chips" id="psc"></div><div id="psl" class="plist"></div>` : '<p class="muted">Nothing saved yet. Open My prices to start from the standard list.</p>'}
+<div class="row" style="margin-top:10px"><a class="btn grow" href="prices.html">Edit my prices</a><button class="btn" id="psno" type="button">Close</button></div>`);
     d.querySelector('#psno').onclick = () => d.close();
     const l = d.querySelector('#psl'); if (!l) return;
+    let cat = '';
+    const cats = T.CATS.filter(c => list.some(x => x.cat === c.id));
     const draw = () => {
-      const k = d.querySelector('#psq').value.trim().toLowerCase(), rows = list.filter(x => !k || x.name.toLowerCase().includes(k));
-      l.innerHTML = rows.length ? rows.map(x => `<button class="btn" data-id="${esc(x.id)}" type="button" style="display:flex;width:100%;justify-content:space-between;gap:10px;text-align:left;margin:0 0 6px"><span>${esc(x.name)}</span><span class="muted" style="white-space:nowrap">${esc(UI.priceText(x.price))}${x.unit ? ' / ' + esc(x.unit) : ''}</span></button>`).join('') : '<p class="muted">No match.</p>';
+      d.querySelector('#psc').innerHTML = `<button type="button" class="chip" data-c="" aria-pressed="${!cat}">All</button>` + cats.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('');
+      const k = d.querySelector('#psq').value.trim().toLowerCase();
+      const rows = list.filter(x => (!cat || x.cat === cat) && (!k || x.name.toLowerCase().includes(k))).sort((a, b) => T.CATS.indexOf(T.cat(a.cat)) - T.CATS.indexOf(T.cat(b.cat)) || a.name.localeCompare(b.name));
+      l.innerHTML = rows.length ? rows.map(x => `<button type="button" class="prow" data-id="${esc(x.id)}"><span class="itile">${UI.icon(T.cat(x.cat).icon)}</span><span class="pm"><b>${esc(x.name)}</b><small>${esc(UI.per(x.unit))}</small></span><b class="pp">${esc(UI.priceText(T.sell(x)))}</b></button>`).join('') : '<p class="muted">No match.</p>';
     };
-    d.querySelector('#psq').addEventListener('input', draw); draw();
+    d.querySelector('#psq').addEventListener('input', draw);
+    d.querySelector('#psc').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; draw(); } });
     l.addEventListener('click', e => { const b = e.target.closest('[data-id]'); const x = b && list.find(v => v.id === b.dataset.id); if (x) { d.close(); cb(x); } });
+    draw();
+  };
+
+  /* add a whole job: pick it, say how much, and get the materials and labour as quote lines; cb(lines) */
+  const QUICK = {'m²': [5, 10, 15, 20], m: [3, 5, 10, 20], door: [1, 2, 3, 4], 'door side': [1, 2, 4, 6]};
+  UI.jobSheet = cb => {
+    const d = UI.sheet(`<h3>Add a job</h3><div id="jsb"></div>`), body = d.querySelector('#jsb');
+    const pick = () => {
+      const ks = T.kits();
+      body.innerHTML = `<p class="muted" style="margin:-6px 0 10px">Pick a job and say how much. The materials and labour go on the quote, priced from My prices.</p>
+<div class="kgrid">${ks.map(k => { const c = T.kitCalc(k); return `<button type="button" class="ktile" data-k="${esc(k.id)}">${UI.icon(k.icon || 'tag')}<b>${esc(k.name)}</b><span>${esc(UI.priceText(c.total))} ${esc(UI.per(k.unit))}</span></button>`; }).join('')}</div>
+<div class="row" style="margin-top:12px"><a class="btn grow" href="prices.html#jobs">Edit job prices</a><button class="btn" id="jsno" type="button">Close</button></div>`;
+      body.querySelector('#jsno').onclick = () => d.close();
+    };
+    const amount = k => {
+      let n = (QUICK[k.unit] || [1])[k.unit === 'm²' ? 1 : 0], one = false;
+      const step = /^(m²|m)$/.test(k.unit) ? 0.5 : 1;
+      body.innerHTML = `<button type="button" class="linkbtn" id="jback">‹ All jobs</button>
+<div class="jhead"><span class="itile big">${UI.icon(k.icon || 'tag')}</span><div><b>${esc(k.name)}</b><small>${esc(k.note || '')}</small></div></div>
+<p class="lbl">How much?</p>${UI.stepper('jn', n, {post: k.unit, step, label: 'How much'})}
+${k.unit === 'm²' ? `<div class="meas"><span>or measure it:</span><input id="jl" type="number" inputmode="decimal" step="any" placeholder="length" aria-label="Length in metres"><span>m ×</span><input id="jh" type="number" inputmode="decimal" step="any" placeholder="height" aria-label="Height or width in metres"><span>m</span></div>` : ''}
+<div class="chips">${(QUICK[k.unit] || []).map(v => `<button type="button" class="chip" data-v="${v}">${v} ${esc(k.unit)}</button>`).join('')}</div>
+<p class="lbl">On the quote</p><div class="segc" id="jmode"><button type="button" data-one="0" aria-pressed="true">Itemised</button><button type="button" data-one="1" aria-pressed="false">One line</button></div>
+<div class="jprev" id="jprev"></div>
+<button type="button" class="btn main" id="jadd" style="width:100%;margin-top:10px">Add to quote</button>`;
+      const prev = () => {
+        n = +body.querySelector('#jn').value || 0;
+        const lines = n > 0 ? T.kitLines(k, n, one) : [], tot = p2(lines.reduce((t, l) => t + T.lineAmt(l), 0)), c = T.kitCalc(k);
+        body.querySelector('#jprev').innerHTML = (lines.length ? lines.map(l => `<div class="jl"><span>${esc(l.d)}<small>${esc(UI.qtyText(l))} × ${esc(UI.priceText(l.price))}</small></span><b>${T.gbp(T.lineAmt(l))}</b></div>`).join('') + `<div class="jl tot"><span>Before VAT</span><b>${T.gbp(tot)}</b></div>` : '<p class="muted">Enter how much.</p>')
+          + (c.missing ? `<p class="warn">${c.missing} material${c.missing === 1 ? ' is' : 's are'} not in My prices, so ${c.missing === 1 ? 'it is' : 'they are'} left out.</p>` : '')
+          + '<p class="muted" style="font-size:13px;margin:6px 0 0">Quantities are estimates: check on site.</p>';
+        body.querySelector('#jadd').disabled = !lines.length;
+        return lines;
+      };
+      UI.stepBind(body);
+      body.addEventListener('input', e => {
+        if (e.target.id === 'jl' || e.target.id === 'jh') { const a = (+body.querySelector('#jl').value || 0) * (+body.querySelector('#jh').value || 0); if (a > 0) body.querySelector('#jn').value = String(+a.toFixed(2)); }
+        prev();
+      });
+      body.addEventListener('click', e => {
+        const q = e.target.closest('[data-v]'); if (q) { body.querySelector('#jn').value = q.dataset.v; prev(); }
+        const m = e.target.closest('[data-one]'); if (m) { one = m.dataset.one === '1'; body.querySelectorAll('#jmode button').forEach(b => b.setAttribute('aria-pressed', String(b === m))); prev(); }
+        if (e.target.id === 'jback') { d.close(); UI.jobSheet(cb); }
+        if (e.target.id === 'jadd') { const lines = prev(); if (lines.length) { d.close(); cb(lines, k, n); } }
+      });
+      prev();
+    };
+    body.addEventListener('click', e => { const t = e.target.closest('[data-k]'); if (t) { const k = T.kits().find(x => x.id === t.dataset.k); if (k) amount(k); } });
+    pick();
   };
   /* o.onChange() runs after any change (save, redraw the document); o.redraw() rebuilds the edit card; o.fresh() makes a new blank line */
   UI.linesBind = (el, d, o) => {
@@ -464,12 +614,9 @@
       const row = e.target.closest('.line');
       if (e.target.closest('[data-rm]') && row) { d.items.splice(+row.dataset.n, 1); if (!d.items.length && o.keepOne) d.items.push(o.fresh()); o.onChange(); o.redraw(); }
       if (e.target.id === 'addLine') { d.items.push(o.fresh()); o.onChange(); o.redraw(); }
-      if (e.target.id === 'fromPrices') UI.priceSheet(x => {
-        const only = d.items.length === 1 && !d.items[0].d && !(+d.items[0].price);
-        const line = T.mkLine(x.name, 1, x.unit, x.price, x.vat);
-        if (only) d.items[0] = line; else d.items.push(line);
-        o.onChange(); o.redraw();
-      });
+      const put = lines => { if (d.items.length === 1 && !d.items[0].d && !(+d.items[0].price)) d.items.splice(0, 1); d.items.push(...lines); o.onChange(); o.redraw(); };
+      if (e.target.closest('#fromPrices')) UI.priceSheet(x => put([T.mkLine(x.name, 1, x.unit, T.sell(x), x.vat)]));
+      if (e.target.closest('#addJob')) UI.jobSheet(lines => { put(lines); UI.toast(`Added ${lines.length} line${lines.length === 1 ? '' : 's'}`); });
       if (e.target.id === 'savePrices') { const r = T.priceSave(d.items); UI.toast(r.added || r.updated ? `Saved to my prices: ${r.added} new, ${r.updated} updated` : 'Name a line and give it a price to save it.'); }
     });
   };
@@ -539,4 +686,83 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
       sh.close(); location.href = 'invoice.html?id=' + encodeURIComponent(inv.id);
     };
   };
+  /* ---------- stud wall planner in the app: prices come from My prices, labour days are worked out, quick heights ---------- */
+  if (page === 'stud-wall-planner.html' && $('ppm') && $('form')) {
+    const TMAP = {'38 × 63 CLS': 'cls63', '38 × 89 CLS': 'cls89', '47 × 75 C16': 'c16_75', '47 × 100 C16': 'c16_100'}, SMAP = {'2400x1200': 'pb2412', '2400x900': 'pb2409'};
+    const own = job ? job : null, flag = (k, v) => { if (v === undefined) return own ? !!own[k] : localStorage.getItem('tt-swp-' + k) === '1'; if (own) { own[k] = v; T.save(); } else localStorage.setItem('tt-swp-' + k, v ? '1' : '0'); };
+    let busy = false; /* true while this code changes the planner, so its own changes are not taken as typing */
+    const set = (id, v) => { const el = $(id); if (!el || v == null || String(el.value) === String(v)) return; el.value = v; busy = true; el.dispatchEvent(new Event('input', {bubbles: true})); busy = false; };
+    const item = k => T.itemByKey(k), cost = k => { const x = item(k); return x ? T.cost(x) : null; };
+    const PRICED = ['ppm', 'bprice', 'boxp', 'rate', 'markup'];
+    const sample = document.querySelector('header .sample'); if (sample) sample.hidden = true;
+    /* the summary card that replaces the seven price boxes */
+    const card = document.createElement('div'); card.className = 'pbsum'; card.id = 'pbsum';
+    const wallSet = $('form').querySelector('fieldset'); wallSet.after(card);
+    const draw = () => {
+      const mine = flag('ownPrices'), r = T.rates();
+      PRICED.forEach(id => { const l = $(id).closest('label'); if (l) l.classList.toggle('tt-hide', !mine); });
+      const vl = $('vat').closest('label'); if (vl) vl.classList.toggle('tt-hide', !mine);
+      const t = item(TMAP[$('timber').value]), b = item(SMAP[$('sheet').value]), sc = item('screws');
+      const li = (ic, name, val) => `<li>${UI.icon(ic)}<span>${esc(name)}</span><b>${esc(val)}</b></li>`;
+      card.innerHTML = mine
+        ? `<div class="pbh">${UI.icon('tag')}<b>This wall uses its own prices</b></div><p>Change them in the boxes below.</p><button type="button" class="btn small" id="pbMine">Use My prices again</button>`
+        : `<div class="pbh">${UI.icon('tag')}<b>Prices from My prices</b><a href="prices.html?back=${encodeURIComponent(page + location.search)}">Edit</a></div><ul>${[
+            li('timber', $('timber').value, t ? UI.priceText(T.cost(t)) + '/m' : 'not in My prices'),
+            li('board', 'Plasterboard ' + $('sheet').value.replace('x', ' × '), b ? UI.priceText(T.cost(b)) + '/sheet' : 'not in My prices'),
+            li('screw', 'Screws, box of 1000', sc ? UI.priceText(T.cost(sc)) : 'not in My prices'),
+            li('labour', 'Day rate', T.gbp(r.dayRate)), li('tag', 'Markup on materials', r.markup + '%'), li('board', 'VAT', r.vatReg ? 'added at 20%' : 'not added')].join('')}</ul>
+<button type="button" class="linkbtn" id="pbOwn">Use different prices for this wall</button>`;
+    };
+    const sync = () => {
+      if (flag('ownPrices')) return draw();
+      const r = T.rates();
+      set('ppm', cost(TMAP[$('timber').value])); set('bprice', cost(SMAP[$('sheet').value])); set('boxp', cost('screws'));
+      set('rate', r.dayRate); set('markup', r.markup);
+      const v = $('vat'); if (v.checked !== !!r.vatReg) { v.checked = !!r.vatReg; busy = true; v.dispatchEvent(new Event('change', {bubbles: true})); busy = false; }
+      draw();
+    };
+    /* labour days from the wall area and the stud wall job price (hours per m²), unless typed in */
+    const dl = $('days').closest('label'), badge = document.createElement('span'); badge.className = 'autob'; dl.appendChild(badge);
+    const autoDays = () => {
+      const manual = flag('daysManual');
+      badge.innerHTML = manual ? '<button type="button" class="linkbtn" id="daysAuto">Work it out for me</button>' : 'Worked out from the wall size. Type to change it.';
+      if (manual) return;
+      const k = T.kits().find(x => x.key === 'k_wall'), hpm = k ? +k.hours || 1 : 1, sides = +$('sides').value;
+      const area = (+$('L').value || 0) * (+$('H').value || 0) / 1e6, f = sides === 2 ? 1 : sides === 1 ? 0.75 : 0.5;
+      set('days', Math.max(0.25, Math.ceil(area * hpm * f / 8 * 4 - 1e-9) / 4));
+    };
+    /* quick heights */
+    const hl = $('H').closest('label'), hc = document.createElement('div'); hc.className = 'chips hchips';
+    hc.innerHTML = [2400, 2700, 3000].map(v => `<button type="button" class="chip" data-h="${v}">${(v / 1000).toFixed(1)} m</button>`).join('');
+    (hl.closest('.pair') || hl).after(hc);
+    const hsel = () => hc.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.h === +$('H').value)));
+    hc.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { set('H', b.dataset.h); hsel(); autoDays(); } });
+    $('form').addEventListener('input', e => {
+      if (busy) return;
+      if (e.target.id === 'days') { flag('daysManual', true); autoDays(); return; }
+      if (['L', 'H', 'sides'].includes(e.target.id)) { hsel(); autoDays(); }
+      if (['timber', 'sheet'].includes(e.target.id)) sync();
+    });
+    $('form').addEventListener('change', e => { if (!busy && ['timber', 'sheet', 'sides'].includes(e.target.id)) { sync(); autoDays(); } });
+    card.addEventListener('click', e => {
+      if (e.target.id === 'pbOwn') { flag('ownPrices', true); draw(); }
+      if (e.target.id === 'pbMine') { flag('ownPrices', false); sync(); }
+    });
+    dl.addEventListener('click', e => { if (e.target.id === 'daysAuto') { flag('daysManual', false); autoDays(); } });
+    const reset = $('reset'); if (reset) reset.addEventListener('click', () => setTimeout(() => { sync(); autoDays(); hsel(); }, 0));
+    sync(); autoDays(); hsel();
+  }
+
+  /* ---------- cutting list: pick the timber from My prices instead of typing its price ---------- */
+  if (page === 'cutlist.html' && $('price')) {
+    const pl = $('price').closest('label'), box = document.createElement('div'); box.className = 'chips tchips';
+    const draw = () => {
+      const ts = T.book().filter(x => x.cat === 'timber' && /^m$/i.test(x.unit || ''));
+      box.innerHTML = ts.length ? ts.map(x => `<button type="button" class="chip" data-id="${esc(x.id)}" aria-pressed="${Math.abs(T.cost(x) - (+$('price').value || 0)) < 0.005}">${UI.icon('timber')}${esc(x.name)} · ${esc(UI.priceText(T.cost(x)))}/m</button>`).join('') : '';
+    };
+    pl.closest('.row').after(box);
+    box.addEventListener('click', e => { const b = e.target.closest('[data-id]'), x = b && T.book().find(v => v.id === b.dataset.id); if (x) { $('price').value = T.cost(x); $('price').dispatchEvent(new Event('input', {bubbles: true})); draw(); } });
+    $('price').addEventListener('input', draw); setTimeout(draw, 0);
+  }
+
 })();

@@ -7,49 +7,206 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <script src="store.js"></script>
+<style>
+.lh{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.lh:first-child{margin-top:0}.lh .ic{width:18px;height:18px}
+#list.card,#klist.card{padding-top:10px;padding-bottom:4px}
+#list .prow:last-child,#klist .prow:last-child{border-bottom:0}
+.adj .chips{padding-bottom:0}
+.pbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}
+.pbar .btn{gap:8px}
+.kpart{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.kpart .pm{flex:1;min-width:0}.kpart .pm b{display:block;font-size:15px;font-weight:600}.kpart .pm small{color:var(--soft);font-size:12.5px}
+.kpart .step{margin:0;width:128px}.kpart .step .sb{width:36px;min-height:40px;font-size:20px}.kpart .step .sv input{font-size:16px}
+.ksum{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}.ksum.t{font-weight:700;font-size:17px;border-top:1px solid var(--rule);margin-top:4px;padding-top:8px}
+</style>
 </head>
 <body class="tt">
 <div class="shell">
-<header class="app"><a class="apphome" id="back" href="profile.html">‹ Profile</a><h1>My prices</h1><p id="sub"></p></header>
+<header class="app"><a class="apphome" id="back" href="profile.html">‹ Profile</a><h1>My prices</h1><p>What you pay, what you charge, and whole jobs priced from them.</p></header>
 <main>
-<p class="muted" style="margin:0 0 12px">The materials and rates you use. Add one to any quote, invoice or extra work with "From my prices". These are your own prices: check them against your merchant before you rely on them.</p>
+<h2>Your rates</h2>
+<div class="card" id="rates"></div>
+<div class="segc" id="tabs"><button type="button" data-t="items" aria-pressed="true">Materials and labour</button><button type="button" data-t="jobs" aria-pressed="false">Job prices</button></div>
+
+<section id="pItems">
+<div class="card adj" id="adj"></div>
+<input id="q" class="search" type="search" placeholder="Search, e.g. plasterboard" aria-label="Search my prices">
+<div class="chips" id="cats"></div>
 <div class="card" id="list"></div>
-<div class="row" style="margin:6px 0 10px;flex-wrap:wrap;gap:8px"><button class="btn main" id="add" type="button">＋ Add a price</button><button class="btn" id="std" type="button">Add the standard list</button></div>
-<p class="muted" style="margin:0 0 18px;font-size:13px">The standard list is a rough starting point for UK carpentry and building, before VAT. The prices are examples only: change each one to what you pay and charge. Anything you already have is left as it is.</p>
+<div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button></div>
+<p class="muted" style="font-size:13px" id="src"></p>
+</section>
+
+<section id="pJobs" hidden>
+<p class="muted" style="margin:0 0 10px">A job price adds up the materials and labour for one m², metre or door from your prices above. In a quote, tap <b>Add a job</b> and say how much.</p>
+<div class="card" id="klist"></div>
+<div class="pbar"><button class="btn main" id="addKit" type="button">＋ New job price</button><button class="btn" id="stdKits" type="button">Add the standard jobs</button></div>
+<p class="muted" style="font-size:13px">The quantities in each job are rules of thumb to start from. Change them to how you work, and check every job on site.</p>
+</section>
 </main></div>
 <script src="app.js"></script>
 <script>
 
-const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc, money = T.gbp, P = UI.priceText;
 /* opened from a calculator: go back to it */
 const bk = T.qs('back'); if (bk && /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(bk)) { $('back').href = bk; $('back').textContent = '‹ Back'; }
-const d = T.data(); d.prices = d.prices || [];
-d.prices.sort((a, b) => a.name.localeCompare(b.name));
+const r = T.rates(), book = T.book(); T.kits(); T.save();
+const UNITS = ['m', 'sheet', 'each', 'box', 'bag', 'set', 'tube', 'pair', 'm²', 'day', 'hour'];
+const KUNITS = ['m²', 'm', 'door', 'door side', 'each', 'room'];
+const KICONS = ['wall', 'door', 'skirt', 'arch', 'loft', 'pipe', 'timber', 'board', 'tag'];
+let cat = '', undo = null;
 
-function draw() {
-  $('sub').textContent = d.prices.length ? `${d.prices.length} saved` : '';
-  $('list').innerHTML = d.prices.length ? `<datalist id="units">${['each', 'm', 'sq m', 'sheets', 'boxes', 'bags', 'days', 'hours', 'item'].map(u => `<option value="${u}">`).join('')}</datalist>` + d.prices.map((p, n) => `<div class="line" data-n="${n}">
-<input class="d" type="text" value="${esc(p.name)}" placeholder="Name, e.g. 12.5 mm plasterboard 2400 × 1200" aria-label="Name">
-<div class="g" style="grid-template-columns:1fr 1.2fr"><label>Unit<input class="u" type="text" list="units" value="${esc(p.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${p.price || ''}" placeholder="0.00"></label></div>
-<div class="foot"><select class="v" aria-label="Usual VAT rate"><option value="">VAT: as the quote</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${p.vat != null && p.vat !== '' && +p.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select><button class="btn small danger" data-rm aria-label="Remove this price" type="button">✕</button></div></div>`).join('')
-    : '<p class="muted" style="margin:0">Nothing saved yet. Tap "Add the standard list" below to start from a ready-made list, then change the prices to yours.</p>';
+/* ---- your rates ---- */
+function drawRates() {
+  $('rates').innerHTML = `<div class="rrow"><span class="itile">${UI.icon('labour')}</span><div class="rt"><b>Day rate</b><small id="rDayS"></small></div>${UI.stepper('rDay', r.dayRate, {pre: '£', step: 10, label: 'Day rate in pounds'})}</div>
+<div class="rrow"><span class="itile">${UI.icon('tag')}</span><div class="rt"><b>Markup on materials</b><small id="rMkS"></small></div>${UI.stepper('rMk', r.markup, {post: '%', step: 5, label: 'Markup percent'})}</div>
+<div class="rrow"><span class="itile">${UI.icon('board')}</span><div class="rt"><b>VAT registered</b><small id="rVatS"></small></div><label class="switch"><input id="rVat" type="checkbox" ${r.vatReg ? 'checked' : ''} aria-label="VAT registered"><i></i></label></div>`;
+  rateText();
 }
-$('list').addEventListener('input', e => {
-  const row = e.target.closest('.line'), c = e.target.classList, p = row && d.prices[+row.dataset.n]; if (!p) return;
-  if (c.contains('d')) p.name = e.target.value; else if (c.contains('u')) p.unit = e.target.value.trim(); else if (c.contains('a')) p.price = T.p4(e.target.value); else return;
-  T.save();
+function rateText() {
+  $('rDayS').textContent = `${money(r.dayRate / 8)} an hour. Prices all your labour.`;
+  $('rMkS').textContent = `A ${money(10)} item costs the customer ${money(10 * (1 + r.markup / 100))}.`;
+  $('rVatS').textContent = r.vatReg ? 'New quotes add VAT at 20%.' : 'New quotes have no VAT.';
+}
+UI.stepBind($('rates'));
+$('rates').addEventListener('input', e => {
+  if (e.target.id === 'rDay') r.dayRate = Math.max(0, +e.target.value || 0);
+  else if (e.target.id === 'rMk') r.markup = Math.max(0, +e.target.value || 0);
+  else if (e.target.id === 'rVat') r.vatReg = e.target.checked; else return;
+  T.save(); rateText(); drawList(); drawKits();
 });
-$('list').addEventListener('change', e => {
-  const row = e.target.closest('.line'), p = row && d.prices[+row.dataset.n];
-  if (p && e.target.classList.contains('v')) { if (e.target.value === '') delete p.vat; else p.vat = +e.target.value; T.save(); }
+$('rates').addEventListener('change', e => { if (e.target.id === 'rVat') { r.vatReg = e.target.checked; T.save(); rateText(); } });
+
+/* ---- materials and labour ---- */
+function sub(x) {
+  if (x.kind === 'day' || x.kind === 'hour') return `${UI.per(x.unit)} · from your day rate`;
+  if (x.kind === 'mat') return `${UI.per(x.unit)} · you pay ${P(T.cost(x))}${x.src ? ' · checked price' : ''}`;
+  return `${UI.per(x.unit)} · fixed price`;
+}
+const row = x => `<button type="button" class="prow" data-id="${esc(x.id)}"><span class="itile">${UI.icon(T.cat(x.cat).icon)}</span><span class="pm"><b>${esc(x.name || 'Unnamed')}</b><small>${esc(sub(x))}</small></span><b class="pp">${esc(P(T.sell(x)))}</b></button>`;
+function drawList() {
+  const k = $('q').value.trim().toLowerCase();
+  const used = T.CATS.filter(c => book.some(x => x.cat === c.id));
+  $('cats').innerHTML = `<button type="button" class="chip" data-c="" aria-pressed="${!cat}">All ${book.length}</button>` + used.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('');
+  const rows = book.filter(x => (!cat || x.cat === cat) && (!k || (x.name || '').toLowerCase().includes(k)));
+  let h = '';
+  T.CATS.forEach(c => { const l = rows.filter(x => x.cat === c.id).sort((a, b) => (a.name || '').localeCompare(b.name || '')); if (l.length) h += `${cat || k ? '' : `<div class="lh">${UI.icon(c.icon)}${esc(c.name)}</div>`}${l.map(row).join('')}`; });
+  $('list').innerHTML = h || (book.length ? '<p class="muted" style="margin:6px 0 10px">No match.</p>' : '<p class="muted" style="margin:6px 0 10px">Nothing here yet. Tap <b>Add the standard list</b> for a ready-made list, then change what you need.</p>');
+  const mats = book.filter(x => x.kind === 'mat').length;
+  $('adj').innerHTML = mats ? `<b>Prices higher or lower at your merchant?</b><p class="muted" style="margin:2px 0 8px;font-size:14px">Move all ${mats} material prices in one go.</p><div class="chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-adj="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}%</button>`).join('')}${undo ? '<button type="button" class="chip" id="undo">Undo</button>' : ''}</div>` : '';
+  $('adj').hidden = !mats;
+  $('src').textContent = book.some(x => x.src) ? 'Checked prices: ' + T.PRICE_SOURCES.tp + '. Trade accounts usually pay less. Other starting prices are rough examples to change.' : '';
+}
+$('q').addEventListener('input', drawList);
+$('cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; drawList(); } });
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); const x = b && book.find(v => v.id === b.dataset.id); if (x) editItem(x); });
+$('adj').addEventListener('click', e => {
+  const b = e.target.closest('[data-adj]');
+  if (b) { const p = +b.dataset.adj; undo = T.priceAdjust(p); drawList(); drawKits(); UI.toast(`Material prices moved ${p > 0 ? 'up' : 'down'} ${Math.abs(p)}%`); }
+  if (e.target.id === 'undo' && undo) { T.priceRestore(undo); undo = null; drawList(); drawKits(); UI.toast('Put back'); }
 });
-$('list').addEventListener('click', e => {
-  const row = e.target.closest('.line'), p = row && d.prices[+row.dataset.n];
-  if (p && e.target.closest('[data-rm]') && confirm(`Remove "${p.name || 'this price'}" from my prices?`)) { d.prices.splice(+row.dataset.n, 1); T.save(); draw(); }
-});
-$('add').onclick = () => { d.prices.push({id: T.uid(), name: '', unit: '', price: 0}); T.save(); draw(); const l = $('list').querySelectorAll('.line .d'); l[l.length - 1].focus(); };
-$('std').onclick = () => { const n = T.priceAddStarter(); d.prices.sort((a, b) => a.name.localeCompare(b.name)); draw(); UI.toast(n ? `Added ${n} prices. Change them to yours.` : 'The standard list is already there.'); };
-draw();
+$('add').onclick = () => editItem(null);
+$('std').onclick = () => { const n = T.priceAddStarter(); drawList(); drawKits(); UI.toast(n ? `Added ${n} items. Change any that are different for you.` : 'You already have the whole standard list.'); };
+
+function editItem(x) {
+  const isNew = !x, rate = x && (x.kind === 'day' || x.kind === 'hour');
+  const v = x ? Object.assign({}, x) : {id: T.uid(), key: '', name: '', unit: 'each', price: 0, kind: 'mat', cat: cat || 'other', src: ''};
+  const d = UI.sheet(`<h3>${isNew ? 'Add an item' : 'Edit price'}</h3>
+<label class="f">Name<input id="eN" type="text" value="${esc(v.name)}" placeholder="e.g. 18 mm MDF sheet"></label>
+${rate ? '' : `<p class="lbl">How it is priced</p><div class="segc" id="eK"><button type="button" data-k="mat" aria-pressed="${v.kind === 'mat'}">Material + my markup</button><button type="button" data-k="lab" aria-pressed="${v.kind !== 'mat'}">Fixed price</button></div>
+<p class="lbl">Category</p><div class="chips" id="eC">${T.CATS.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${v.cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('')}</div>
+<p class="lbl">Sold by the</p><div class="chips" id="eU">${UNITS.map(u => `<button type="button" class="chip" data-u="${esc(u)}" aria-pressed="${v.unit === u}">${esc(u)}</button>`).join('')}</div>`}
+<p class="lbl" id="ePL"></p>${UI.stepper('eP', rate ? T.cost(v) : v.price, {pre: '£', step: 1, label: 'Price in pounds'})}
+<p class="muted" id="eS" style="margin:-2px 0 14px"></p>
+<div class="row"><button class="btn main grow" id="eOk" type="button">Save</button>${isNew || rate ? '' : '<button class="btn danger" id="eDel" type="button">Delete</button>'}<button class="btn" id="eNo" type="button">Cancel</button></div>`);
+  const stepFor = p => p < 5 ? 0.1 : p < 50 ? 0.5 : 5;
+  const show = () => {
+    const p = +d.querySelector('#eP').value || 0;
+    d.querySelector('.step').dataset.step = stepFor(p);
+    d.querySelector('#ePL').textContent = rate ? (v.kind === 'day' ? 'Your day rate' : 'Your hourly rate (sets your day rate)') : v.kind === 'mat' ? `What you pay ${UI.per(v.unit)}` : `What you charge ${UI.per(v.unit)}`;
+    d.querySelector('#eS').textContent = rate ? `That is ${money(v.kind === 'day' ? p : p * 8)} a day and ${money(v.kind === 'day' ? p / 8 : p)} an hour.` : v.kind === 'mat' ? `Customer pays ${P(T.p2(p * (1 + r.markup / 100)))} ${UI.per(v.unit)} with your ${r.markup}% markup.` : `Customer pays ${P(p)} ${UI.per(v.unit)}. No markup is added.`;
+  };
+  UI.stepBind(d, show);
+  d.addEventListener('input', show);
+  d.addEventListener('click', e => {
+    const k = e.target.closest('[data-k]'), c = e.target.closest('[data-c]'), u = e.target.closest('[data-u]');
+    if (k) { v.kind = k.dataset.k; d.querySelectorAll('#eK button').forEach(b => b.setAttribute('aria-pressed', String(b === k))); show(); }
+    if (c) { v.cat = c.dataset.c; d.querySelectorAll('#eC .chip').forEach(b => b.setAttribute('aria-pressed', String(b === c))); }
+    if (u) { v.unit = u.dataset.u; d.querySelectorAll('#eU .chip').forEach(b => b.setAttribute('aria-pressed', String(b === u))); show(); }
+    if (e.target.id === 'eNo') d.close();
+    if (e.target.id === 'eDel' && confirm(`Delete "${v.name || 'this item'}" from my prices?`)) { book.splice(book.indexOf(x), 1); T.save(); d.close(); drawList(); drawKits(); }
+    if (e.target.id === 'eOk') {
+      const name = d.querySelector('#eN').value.trim(), p = Math.max(0, +d.querySelector('#eP').value || 0);
+      if (!name) { d.querySelector('#eN').focus(); return; }
+      if (rate) { r.dayRate = T.p4(v.kind === 'day' ? p : p * 8); x.name = name; drawRates(); }
+      else { if (!x || T.p4(p) !== +x.price) v.src = ''; Object.assign(v, {name, price: T.p4(p)}); if (x) Object.assign(x, v); else book.push(v); }
+      T.save(); d.close(); drawList(); drawKits(); UI.toast('Saved');
+    }
+  });
+  show();
+}
+
+/* ---- job prices ---- */
+function drawKits() {
+  const ks = T.kits();
+  $('klist').innerHTML = ks.length ? ks.map(k => { const c = T.kitCalc(k); return `<button type="button" class="prow" data-k="${esc(k.id)}"><span class="itile">${UI.icon(k.icon || 'tag')}</span><span class="pm"><b>${esc(k.name || 'Unnamed job')}</b><small>${esc(UI.per(k.unit))} · materials ${money(c.mat)} · labour ${+(+k.hours || 0).toFixed(2)} h${c.missing ? ' · ' + c.missing + ' missing' : ''}</small></span><b class="pp">${money(c.total)}</b></button>`; }).join('') : '<p class="muted" style="margin:6px 0 10px">No job prices. Tap <b>Add the standard jobs</b>.</p>';
+}
+$('klist').addEventListener('click', e => { const b = e.target.closest('[data-k]'); const k = b && T.kits().find(v => v.id === b.dataset.k); if (k) editKit(k); });
+$('addKit').onclick = () => editKit(null);
+$('stdKits').onclick = () => { const n = T.kitAddStarter(); drawKits(); UI.toast(n ? `Added ${n} job prices` : 'You already have all the standard jobs.'); };
+
+function editKit(k) {
+  const v = k ? JSON.parse(JSON.stringify(k)) : {id: T.uid(), key: '', icon: 'tag', name: '', unit: 'm²', hours: 1, parts: [], note: ''};
+  const d = UI.sheet(`<h3>${k ? 'Job price' : 'New job price'}</h3><div id="kb"></div>`), kb = d.querySelector('#kb');
+  const draw = () => {
+    kb.innerHTML = `<label class="f">Name<input id="kN" type="text" value="${esc(v.name)}" placeholder="e.g. Fit a loft hatch"></label>
+<p class="lbl">Priced per</p><div class="chips" id="kU">${KUNITS.map(u => `<button type="button" class="chip" data-u="${esc(u)}" aria-pressed="${v.unit === u}">${esc(u)}</button>`).join('')}</div>
+<p class="lbl">Picture</p><div class="chips" id="kI">${KICONS.map(i => `<button type="button" class="chip" data-i="${i}" aria-pressed="${v.icon === i}" aria-label="${i}">${UI.icon(i)}</button>`).join('')}</div>
+<p class="lbl">Materials for one ${esc(v.unit)}</p>
+<div id="kP">${v.parts.map((p, n) => { const it = T.kitPart(p); return `<div class="kpart" data-n="${n}"><span class="itile">${UI.icon(it ? T.cat(it.cat).icon : 'tag')}</span><span class="pm"><b>${esc(it ? it.name : 'Not in My prices')}</b><small>${it ? esc(P(T.sell(it)) + ' ' + UI.per(it.unit)) : 'Add it again from My prices'}</small></span>${UI.stepper('kq' + n, p.qty, {step: 0.1, label: 'Quantity per unit'})}<button type="button" class="btn small danger" data-rm aria-label="Remove">✕</button></div>`; }).join('') || '<p class="muted">No materials yet.</p>'}</div>
+<button type="button" class="btn small" id="kAdd" style="margin:8px 0 4px">＋ Add a material</button>
+<p class="lbl">Labour for one ${esc(v.unit)}</p>${UI.stepper('kH', v.hours, {post: 'hours', step: 0.25, label: 'Labour hours per unit'})}
+<div class="card" id="kS" style="margin-top:6px"></div>
+<label class="f">Note (what this includes)<textarea id="kNote" placeholder="e.g. Includes making good, not decorating">${esc(v.note || '')}</textarea></label>
+<div class="row"><button class="btn main grow" id="kOk" type="button">Save</button>${k ? '<button class="btn danger" id="kDel" type="button">Delete</button>' : ''}<button class="btn" id="kNo" type="button">Cancel</button></div>`;
+    sum();
+  };
+  const sum = () => { const c = T.kitCalc(v); kb.querySelector('#kS').innerHTML = `<div class="ksum"><span>Materials</span><b>${money(c.mat)}</b></div><div class="ksum"><span>Labour, ${+(+v.hours || 0).toFixed(2)} h at ${money(c.hr)}</span><b>${money(c.lab)}</b></div><div class="ksum t"><span>Price ${esc(UI.per(v.unit))}</span><b>${money(c.total)}</b></div>`; };
+  UI.stepBind(kb);
+  kb.addEventListener('input', e => {
+    const p = e.target.closest('.kpart');
+    if (p && e.target.id.startsWith('kq')) v.parts[+p.dataset.n].qty = Math.max(0, +e.target.value || 0);
+    else if (e.target.id === 'kH') v.hours = Math.max(0, +e.target.value || 0);
+    else if (e.target.id === 'kN') v.name = e.target.value;
+    else if (e.target.id === 'kNote') v.note = e.target.value;
+    sum();
+  });
+  kb.addEventListener('click', e => {
+    const u = e.target.closest('[data-u]'), i = e.target.closest('[data-i]'), p = e.target.closest('.kpart');
+    if (u) { v.unit = u.dataset.u; draw(); }
+    if (i) { v.icon = i.dataset.i; draw(); }
+    if (e.target.closest('[data-rm]') && p) { v.parts.splice(+p.dataset.n, 1); draw(); }
+    if (e.target.id === 'kAdd') UI.priceSheet(it => { if (!it.key) it.key = it.id; v.parts.push({key: it.key, qty: 1}); T.save(); draw(); }, {title: 'Add a material to the job'});
+    if (e.target.id === 'kNo') d.close();
+    if (e.target.id === 'kDel' && confirm(`Delete the job price "${v.name}"?`)) { const ks = T.kits(); ks.splice(ks.indexOf(k), 1); T.save(); d.close(); drawKits(); }
+    if (e.target.id === 'kOk') {
+      if (!v.name.trim()) { kb.querySelector('#kN').focus(); return; }
+      v.name = v.name.trim(); if (k) Object.assign(k, v); else T.kits().push(v);
+      T.save(); d.close(); drawKits(); UI.toast('Job price saved');
+    }
+  });
+  draw();
+}
+
+/* ---- tabs ---- */
+function tab(t) {
+  $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
+  $('pItems').hidden = t !== 'items'; $('pJobs').hidden = t !== 'jobs';
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) tab(b.dataset.t); });
+drawRates(); drawList(); drawKits();
+if (location.hash === '#jobs') tab('jobs');
 
 </script>
 </body>

@@ -66,3 +66,14 @@ Profit per job (estimated against actual costs), then client sign-off of quotes 
 - The stud wall planner and cutting list have a "£ My prices" button in the top corner (back returns to the calculator and its job).
 - My prices also has an "Add the standard list" button (adds any missing items, no duplicates). The example prices are my rough placeholders; check them against real merchant prices before treating them as typical.
 - Known gaps: the planner's own price boxes do not read from My prices; no VAT domestic reverse charge or CIS handling; per-line VAT is not validated against anything; invoice VAT layout has not been checked against HMRC rules.
+
+## Price book and job prices (replaces the plain My prices list)
+- Your rates: day rate, markup on materials and VAT registered, set with + / − buttons. The day rate drives "Your day rate" and "Your hourly rate" in the list, all labour in job prices, and the planner's labour.
+- Items have a category (with an icon) and a kind: material (what you pay; markup added for the customer, rounded to the penny) or fixed price. Category chips, search, and a one-tap ±5% / ±10% move of every material price with undo.
+- Starting list (27 items): CLS 38 × 63 (£1.88/m), CLS 38 × 89 (£2.72/m) and 12.5 mm plasterboard 2400 × 1200 (£12.08) are Travis Perkins retail prices before VAT, read on 15 Dec 2026; the rest are rough examples. "Checked price" is cleared when a price is changed.
+- Job prices (kits): six starters (stud wall per m², hang a door, skirting per m, architrave per door side, loft boarding per m², box in pipes per m). Each is materials per unit plus labour hours per unit, priced from the book; editable, and new ones can be made. Quantities are rules of thumb, not checked against manufacturers' guidance.
+- Quotes, invoices and extras: "Add a job" (pick a job, say how much, optional length × height, itemised or one line; countable materials rounded up, labour in hours or days) and "From my prices" (category chips, customer price).
+- First launch: four choices with no typing (day rate, markup, VAT, merchant prices cheaper / same / dearer). Skip still adds the standard list.
+- Stud wall planner in the app: timber, board and screw prices, day rate, markup and VAT come from My prices (summary card; "Use different prices for this wall" per job). Labour days are worked out from wall area × the stud wall job's hours per m² (½ for frame only, ¾ for one side) unless typed in. Height buttons 2.4 / 2.7 / 3.0 m. The public website planner is unchanged apart from penny rounding.
+- Cutting list in the app: timber price chips from My prices.
+- Known gaps: no supplier price import (CSV) yet; kits do not adjust for openings; labour-day estimate ignores openings; the one-line job price is per unit, so it can differ by pennies from the itemised total.

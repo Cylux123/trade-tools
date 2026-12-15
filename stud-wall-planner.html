@@ -290,9 +290,9 @@ function calc() {
   const boxes = Math.ceil(screws / 1000);
 
   /* Each cost line is worked out as quantity × price each, to the penny, the same way the quote lists it,
-     so the total here and the total on the quote always agree. */
-  const r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 1e4) / 1e4, mkp = 1 + (+s.markup || 0) / 100;
-  const mT = r2(+best.metres.toFixed(3) * r4((+s.ppm || 0) * mkp)), mB = r2(sheets * r4((+s.bprice || 0) * mkp)), mS = r2(boxes * r4((+s.boxp || 0) * mkp));
+     so the total here and the total on the quote always agree. Prices with markup are rounded to the penny. */
+  const r2 = n => Math.round(n * 100) / 100, mkp = 1 + (+s.markup || 0) / 100;
+  const mT = r2(+best.metres.toFixed(3) * r2((+s.ppm || 0) * mkp)), mB = r2(sheets * r2((+s.bprice || 0) * mkp)), mS = r2(boxes * r2((+s.boxp || 0) * mkp));
   const matM = r2(mT + mB + mS);
   const lab = r2((+s.days || 0) * (+s.rate || 0)), sub = r2(matM + lab), vat = s.vat ? r2(sub * 0.2) : 0;
   return {L, H, ops, mem, heads, nogs, sole, nh, best, sheets, area, screws, boxes, mT, mB, mS, matM, lab, sub, vat, total:r2(sub + vat), studs:mem.filter(v => v.k === 'stud').length};
