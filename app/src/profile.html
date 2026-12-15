@@ -29,7 +29,7 @@
 <div id="looks"></div>
 <h2>Your data</h2>
 <div class="card">
-<p class="muted">Everything is stored on this device. Save a backup file now and then, especially before changing phone.</p>
+<p class="muted">Everything is stored on this device. Save a backup file now and then, especially before changing phone. Backups hold your jobs, quotes and invoices but not photos yet.</p>
 <div class="row"><button class="btn main" id="exp" type="button">Back up my data</button><button class="btn" id="imp" type="button">Restore a backup</button></div>
 <input id="file" type="file" accept="application/json,.json" hidden>
 <p class="muted" style="margin-top:12px" id="count"></p>
@@ -48,6 +48,7 @@ const T = TT, UI = TTUI, $ = id => document.getElementById(id), p = T.data().pro
 const d = T.data();
 UI.lookList($('looks'), p.look, id => { T.setLook(id); UI.toast('Look changed'); });
 $('count').textContent = `${d.jobs.length} jobs, ${d.customers.length} customers, ${d.quotes.length} quotes and ${d.invoices.length} invoices on this device.`;
+T.photoCounts().then(r => { $('count').textContent += ` ${r.total} photo${r.total === 1 ? '' : 's'} (${(r.bytes / 1048576).toFixed(1)} MB).`; }).catch(() => {});
 $('exp').onclick = async () => {
   const text = T.exportText(), name = 'trade-tools-backup-' + new Date().toISOString().slice(0, 10) + '.json';
   if (T.native) { try { await T.plug('Share').share({title: name, text}); } catch (e) {} return; }

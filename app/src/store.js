@@ -47,8 +47,35 @@
   const applyLook = id => { if (LOOKS.some(l => l.id === id)) document.documentElement.dataset.look = id; else delete document.documentElement.dataset.look; };
   applyLook(data.profile.look);
 
+
+  /* Photos live in the phone's IndexedDB, not in the JSON data, because they are large.
+     Each is shrunk when added (1600 px, JPEG) and kept with a small thumbnail. */
+  let dbp;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('tt-photos', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('p', {keyPath: 'id'}).createIndex('job', 'jobId'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const store = async mode => (await idb()).transaction('p', mode).objectStore('p');
+  const shrink = file => new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const make = (max, q) => new Promise(r2 => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(b => r2({blob: b, w: c.width, h: c.height}), 'image/jpeg', q);
+      });
+      Promise.all([make(1600, 0.82), make(360, 0.7)]).then(([f, t]) => { URL.revokeObjectURL(url); res({full: f.blob, w: f.w, h: f.h, thumb: t.blob}); });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('That file is not a picture this phone can read.')); };
+    img.src = url;
+  });
+  const PHOTO_TAGS = ['Before', 'During', 'After', 'Issue'];
+
   const T = {
-    data: () => data, LOOKS,
+    data: () => data, LOOKS, PHOTO_TAGS,
     setLook(id, keep = true) { applyLook(id); if (keep) { data.profile.look = id; save(); } }, save, uid, native, STATUSES,
     gbp: n => (+n || 0).toLocaleString('en-GB', {style: 'currency', currency: 'GBP'}),
     day: t => new Date(t).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}),
@@ -95,7 +122,7 @@
     },
     touch(job) { job.updated = Date.now(); save(); },
     jobTitle: j => j.title || (T.customerName(j.customerId) ? 'Job for ' + T.customerName(j.customerId) : 'Untitled job'),
-    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); data.invoices = data.invoices.filter(i => i.jobId !== id); save(); },
+    removeJob(id) { data.jobs = data.jobs.filter(j => j.id !== id); data.quotes = data.quotes.filter(q => q.jobId !== id); data.invoices = data.invoices.filter(i => i.jobId !== id); save(); T.photoRemoveJob(id).catch(() => {}); },
     duplicateJob(id) {
       const j = T.job(id); if (!j) return null;
       const copy = JSON.parse(JSON.stringify(j));
@@ -111,7 +138,20 @@
       data = Object.assign(b, o, {profile: Object.assign(b.profile, o.profile || {})});
       save();
     },
-    eraseAll() { data = blank(); save(); },
+    eraseAll() { data = blank(); save(); T.photoClear().catch(() => {}); },
+    async photoAdd(jobId, file, tag) {
+      const f = await shrink(file);
+      const rec = {id: uid(), jobId, blob: f.full, thumb: f.thumb, w: f.w, h: f.h, tag: PHOTO_TAGS.includes(tag) ? tag : 'During', caption: '', at: file.lastModified > 0 ? file.lastModified : Date.now()};
+      await rq((await store('readwrite')).put(rec));
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      return rec;
+    },
+    async photoList(jobId) { const l = await rq((await store('readonly')).index('job').getAll(jobId)); return l.sort((a, b) => a.at - b.at); },
+    async photoUpdate(id, patch) { const s = await store('readwrite'), r = await rq(s.get(id)); if (r) await rq(s.put(Object.assign(r, patch))); return r; },
+    async photoRemove(id) { await rq((await store('readwrite')).delete(id)); },
+    async photoCounts() { const l = await rq((await store('readonly')).getAll()), m = {}; let bytes = 0; l.forEach(p => { m[p.jobId] = (m[p.jobId] || 0) + 1; bytes += (p.blob ? p.blob.size : 0) + (p.thumb ? p.thumb.size : 0); }); return {byJob: m, total: l.length, bytes}; },
+    async photoRemoveJob(jobId) { const s = await store('readwrite'), keys = await rq(s.index('job').getAllKeys(jobId)); await Promise.all(keys.map(k => rq(s.delete(k)))); },
+    async photoClear() { await rq((await store('readwrite')).clear()); },
     qs: k => new URLSearchParams(location.search).get(k)
   };
   window.TT = T;

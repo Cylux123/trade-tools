@@ -32,8 +32,9 @@ function draw() {
   $('list').innerHTML = jobs.map(j => {
     const c = T.customerName(j.customerId), qs = T.data().quotes.filter(x => x.jobId === j.id);
     return `<a class="card link" href="job.html?id=${encodeURIComponent(j.id)}"><div class="row between"><b>${esc(T.jobTitle(j))}</b><span class="pill">${esc(j.status)}</span></div>
-<div class="muted">${[c, j.site, qs.length ? T.gbp(qs[0].total) : '', 'updated ' + T.short(j.updated)].filter(Boolean).map(esc).join(' · ')}</div></a>`;
+<div class="muted">${[c, j.site, qs.length ? T.gbp(qs[0].total) : '', 'updated ' + T.short(j.updated)].filter(Boolean).map(esc).join(' · ')}<span data-pc="${esc(j.id)}"></span></div></a>`;
   }).join('') || (T.data().jobs.length ? '<p class="empty">No jobs match.</p>' : '');
+  T.photoCounts().then(r => document.querySelectorAll('[data-pc]').forEach(s => { const n = r.byJob[s.dataset.pc]; if (n) s.textContent = ' · ' + n + (n === 1 ? ' photo' : ' photos'); })).catch(() => {});
 }
 $('q').addEventListener('input', draw); $('st').addEventListener('change', draw); draw();
 

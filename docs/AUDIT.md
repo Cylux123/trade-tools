@@ -16,7 +16,7 @@ Written at the start of Milestone 1 (14 December 2026), as the product blueprint
 | Stud wall planner | Frame drawing, cut list, merchant order, quote. Saves into a job |
 | Cutting list | Pieces to cut, stock lengths, kerf, offcuts, cost. Saves into a job |
 | Site tools | Photo measure, spirit level, AR tape. Each can save to a job |
-| Jobs / Job | List with search and status; job record with customer, site, status, notes, measurements, wall, cutting list, quotes |
+| Jobs / Job | List with search and status; job record with customer, site, status, notes, measurements, photos (Before, During, After, Issue), wall, cutting list, quotes, invoices |
 | Business / Customers | Owed and overdue totals, invoice list, quote list; customer list |
 | Quote | Printable quote with business details, editable lines, VAT, expiry, terms, status; PDF in the app, print on the web |
 | Invoice | Printable invoice (deposit, stage, final, extra), payments, overdue status, reminder messages to text or email, PDF in the app |
@@ -34,6 +34,11 @@ Expenses, profit per job, photos on jobs, scheduling and tasks, teams and permis
 5. **Photos in localStorage would exceed its limit.** Photo storage must use the phone's file system when added.
 6. **Quote and planner totals can differ by 1p** because the quote rounds each line to pence.
 7. **Calculations are checked only on one example** (4200 × 2400 wall, one door: 13 × 2.4 m, 7 sheets, £492.17). They need an independent check against a carpenter's own working.
+
+## Photos: known gaps
+- Stored in the phone's IndexedDB (shrunk to 1600 px). Not in backup files yet, so a lost phone loses them. Next step is saving to the phone's file storage and into backups.
+- Camera capture and the photo library were only tested in a desktop browser with test pictures, not on an iPhone.
+- Photos are not yet attached to quotes, invoices or a shareable proof-of-work report.
 
 ## Invoices: known gaps
 - Layout not checked against HMRC rules for VAT invoices. Treat as a working draft until an accountant has looked at it.

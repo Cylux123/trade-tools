@@ -30,6 +30,17 @@
 <div class="row" style="margin-top:10px"><a class="btn small" id="toLevel" data-tool href="site-tools.html#level">Spirit level</a><a class="btn small" id="toAr" data-tool href="site-tools.html#ar">AR tape</a><a class="btn small" id="toPhoto" data-tool href="site-tools.html">Photo measure</a></div>
 </div>
 
+<h2>Photos</h2>
+<div class="card" id="photoCard">
+<p class="muted" style="margin:0 0 10px">Proof of work: take before, during and after photos. They stay on this phone, with the date and time.</p>
+<div class="chips" id="pTags" role="radiogroup" aria-label="Type of photo"></div>
+<div class="row" style="margin:10px 0"><button class="btn main grow" id="pCamBtn" type="button">Take photo</button><button class="btn" id="pLibBtn" type="button">From library</button></div>
+<input id="pCam" type="file" accept="image/*" capture="environment" hidden>
+<input id="pLib" type="file" accept="image/*" multiple hidden>
+<div class="pgrid" id="pGrid"></div>
+<p class="muted" id="pNote" style="margin:8px 0 0"></p>
+</div>
+
 <h2>Stud wall</h2>
 <div class="card" id="planCard"></div>
 
@@ -52,7 +63,13 @@
 const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
 let job = T.qs('new') ? null : T.job(T.qs('id'));
 if (!job && !T.qs('new')) { location.replace('jobs.html'); }
-const ensure = () => job || (job = T.addJob({title: $('title').value.trim(), status: $('status').value, site: $('site').value.trim(), notes: $('notes').value, customerId: $('cust').value === 'new' ? '' : $('cust').value}));
+const ensure = () => {
+  if (!job) {
+    job = T.addJob({title: $('title').value.trim(), status: $('status').value, site: $('site').value.trim(), notes: $('notes').value, customerId: $('cust').value === 'new' ? '' : $('cust').value});
+    try { history.replaceState(null, '', 'job.html?id=' + encodeURIComponent(job.id)); } catch (e) {}
+  }
+  return job;
+};
 $('status').innerHTML = T.STATUSES.map(s => `<option>${s}</option>`).join('');
 
 function custOptions() {
@@ -130,6 +147,45 @@ $('mList').addEventListener('click', e => {
   }
 });
 
+/* photos */
+let tag = 'During', urls = [];
+function drawTags() {
+  $('pTags').innerHTML = T.PHOTO_TAGS.map(t => `<button class="chip${t === tag ? ' on' : ''}" type="button" role="radio" aria-checked="${t === tag}" data-tag="${t}">${t}</button>`).join('');
+}
+$('pTags').addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (b) { tag = b.dataset.tag; drawTags(); } });
+async function drawPhotos() {
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const ps = job ? await T.photoList(job.id) : [];
+  $('pGrid').innerHTML = ps.map(p => { const u = URL.createObjectURL(p.thumb); urls.push(u);
+    return `<button class="pth" type="button" data-id="${esc(p.id)}" aria-label="${esc(p.tag)} photo, ${esc(T.day(p.at))}${p.caption ? ', ' + esc(p.caption) : ''}"><img src="${u}" alt=""><span class="ptag">${esc(p.tag)}</span></button>`; }).join('');
+  $('pNote').textContent = ps.length ? `${ps.length} photo${ps.length === 1 ? '' : 's'}. Tap one to open it, add a note or delete it.` : '';
+}
+async function addFiles(files) {
+  if (!files.length) return;
+  ensure(); let n = 0, bad = 0;
+  for (const f of files) { try { await T.photoAdd(job.id, f, tag); n++; } catch (e) { bad++; } }
+  T.touch(job); await drawPhotos();
+  UI.toast(bad ? `${n} added, ${bad} could not be read` : n === 1 ? 'Photo saved to this job' : n + ' photos saved to this job');
+}
+$('pCamBtn').addEventListener('click', () => $('pCam').click());
+$('pLibBtn').addEventListener('click', () => $('pLib').click());
+['pCam', 'pLib'].forEach(id => $(id).addEventListener('change', async e => { const fs = [...e.target.files]; e.target.value = ''; await addFiles(fs); }));
+$('pGrid').addEventListener('click', async e => {
+  const b = e.target.closest('.pth'); if (!b) return;
+  const ps = await T.photoList(job.id), p = ps.find(x => x.id === b.dataset.id); if (!p) return;
+  const url = URL.createObjectURL(p.blob);
+  const d = UI.sheet(`<h3>${esc(T.day(p.at))}, ${esc(new Date(p.at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}))}</h3>
+<img src="${url}" alt="${esc(p.tag)} photo" style="width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:var(--rule);display:block;margin-bottom:12px">
+<div class="chips" id="vTags" role="radiogroup" aria-label="Type of photo" style="margin-bottom:10px">${T.PHOTO_TAGS.map(t => `<button class="chip${t === p.tag ? ' on' : ''}" type="button" role="radio" aria-checked="${t === p.tag}" data-tag="${t}">${t}</button>`).join('')}</div>
+<label class="f">Note<input id="vCap" type="text" value="${esc(p.caption)}" placeholder="e.g. Rot found behind the old stud" autocomplete="off"></label>
+<div class="row"><button class="btn main grow" id="vOk" type="button">Done</button><button class="btn danger" id="vDel" type="button">Delete</button></div>`);
+  let vt = p.tag;
+  d.addEventListener('close', () => URL.revokeObjectURL(url));
+  d.querySelector('#vTags').addEventListener('click', ev => { const c = ev.target.closest('[data-tag]'); if (!c) return; vt = c.dataset.tag; d.querySelectorAll('#vTags .chip').forEach(x => { x.classList.toggle('on', x === c); x.setAttribute('aria-checked', x === c); }); });
+  d.querySelector('#vOk').onclick = async () => { await T.photoUpdate(p.id, {tag: vt, caption: d.querySelector('#vCap').value.trim()}); d.close(); drawPhotos(); };
+  d.querySelector('#vDel').onclick = async () => { if (confirm('Delete this photo? This can\'t be undone.')) { await T.photoRemove(p.id); d.close(); drawPhotos(); } };
+});
+
 /* stud wall */
 function drawPlan() {
   const p = job && job.planSummary;
@@ -180,9 +236,9 @@ document.addEventListener('click', e => {
 $('dup').addEventListener('click', () => { if (!job) return; const c = T.duplicateJob(job.id); location.href = 'job.html?id=' + encodeURIComponent(c.id); });
 $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
-  if (confirm(`Delete “${T.jobTitle(job)}” and its quotes and invoices? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
+  if (confirm(`Delete “${T.jobTitle(job)}” with its quotes, invoices and photos? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
-function all() { fillForm(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); }
+function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 

@@ -152,3 +152,12 @@ label.lookopt span.d{display:block;color:var(--soft);font-size:14px;line-height:
 .minimock{display:block;position:relative;width:60px;height:88px;border-radius:9px;overflow:hidden;flex:none;border:1px solid rgba(128,128,128,.5)}
 .minimock i{position:absolute;display:block}
 dialog.lookdlg .btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* photos */
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:6px 14px;border-radius:99px;border:var(--bw) solid var(--rule);background:var(--card);color:var(--ink);font:600 14px var(--font);cursor:pointer}
+.chip.on{background:var(--fill);border-color:var(--fillbd);color:var(--on)}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pth{position:relative;aspect-ratio:1;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--rule);cursor:pointer}
+.pth img{width:100%;height:100%;object-fit:cover;display:block}
+.ptag{position:absolute;left:5px;bottom:5px;padding:1px 8px;border-radius:99px;background:rgba(20,20,19,.78);color:#fff;font:700 11.5px var(--font)}
