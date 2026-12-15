@@ -7,9 +7,6 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 <script src="store.js"></script>
-<style>
-.sigpad{display:block;width:100%;height:150px;background:#fff;border:1px dashed var(--rule);border-radius:12px;touch-action:none;cursor:crosshair}
-</style>
 </head>
 <body class="tt">
 <div class="shell">
@@ -37,17 +34,13 @@ const job = T.job(x.jobId), pr = T.data().profile, money = T.gbp, p2 = n => Math
 $('back').href = job ? 'job.html?id=' + encodeURIComponent(job.id) : 'jobs.html';
 const decided = () => x.status === 'Approved' || x.status === 'Declined';
 const save = () => T.save();
-const safeSig = s => /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(s || '') ? s : '';
 
 function docHTML() {
   const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
   const c = x.customer || {}, cell = 'padding:7px 0;border-bottom:1px solid #e6dccb';
   const rows = x.items.filter(i => i.d || i.amt).map(i => `<tr><td style="${cell}">${esc(i.d || 'Extra work')}</td><td style="${cell};text-align:right;white-space:nowrap">${money(i.amt)}</td></tr>`).join('');
   const tot = (a, b, bold) => `<tr><td style="padding:6px 0;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${a}</td><td style="padding:6px 0;text-align:right;${bold ? 'font-weight:700;font-size:1.15em;border-top:2px solid #1c1915' : ''}">${b}</td></tr>`;
-  let sign;
-  if (x.status === 'Approved') sign = `<div style="margin-top:18px;padding:10px 12px;border:2px solid #2f7d4f;border-radius:8px"><b style="color:#2f7d4f">APPROVED</b> by ${esc(x.signedBy)} on ${esc(T.day(x.decided))}${x.via === 'message' ? ' (agreed by message)' : ''}${safeSig(x.sig) ? `<div><img alt="Signature of ${esc(x.signedBy)}" src="${safeSig(x.sig)}" style="height:60px;max-width:100%"></div>` : ''}</div>`;
-  else if (x.status === 'Declined') sign = `<div style="margin-top:18px;padding:10px 12px;border:2px solid #6b6257;border-radius:8px"><b>DECLINED</b> by ${esc(x.signedBy || 'the customer')} on ${esc(T.day(x.decided))}. This work will not be done.</div>`;
-  else sign = `<div style="margin-top:22px"><div style="border-bottom:1px solid #1c1915;height:46px"></div><div style="color:#6b6257;font-size:.85em;margin-top:4px">Customer signature and date, to approve this extra work</div></div>`;
+  const sign = UI.signHTML({state: x.status === 'Approved' ? 'approved' : x.status === 'Declined' ? 'declined' : '', by: x.signedBy, at: x.decided, via: x.via, sig: x.sig}, 'APPROVED', 'approve this extra work');
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
 <table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
 <td style="vertical-align:top;text-align:right"><div style="font-size:1.3em;font-weight:700;color:#c63b22">EXTRA WORK</div><div>${esc(x.no)}</div></td></tr></table>
@@ -75,38 +68,16 @@ $('pdf').onclick = () => { markSent(); UI.sendPdf(docHTML(), `${x.no} ${x.custom
 $('txt').onclick = () => { markSent(); UI.sendText(x.no, text(), 'Text copied'); };
 
 /* sign-off: finger signature on the phone, or "they agreed by text or email" */
-let drawn = false;
 function drawSign() {
   if (decided()) {
     $('sign').innerHTML = `<p style="margin:0 0 10px"><b>${esc(x.status)}</b> ${x.status === 'Approved' ? 'by ' + esc(x.signedBy) : ''} on ${esc(T.day(x.decided))}.</p><p class="muted" style="margin:0 0 10px">To change the wording or the price, reopen it. That clears the sign-off.</p><button class="btn" id="reopen" type="button">Reopen</button>`;
     $('edit').innerHTML = '<p class="muted" style="margin:0">Locked while the sign-off stands.</p>';
     return;
   }
-  drawn = false;
-  $('sign').innerHTML = `<label class="f">Customer name<input id="sn" type="text" value="${esc(x.customer.name)}" autocomplete="off"></label>
-<div class="muted" style="margin:0 0 4px">Sign with a finger</div><canvas class="sigpad" id="pad" aria-label="Signature area"></canvas>
-<div class="row" style="margin:10px 0"><button class="btn main grow" id="ok" type="button">Approve</button><button class="btn" id="clr" type="button">Clear</button></div>
-<div class="row"><button class="btn small" id="msg" type="button">They agreed by text or email</button><button class="btn small danger" id="no" type="button">Declined</button></div>`;
-  const cv = $('pad'), r = cv.getBoundingClientRect(), dpr = 2;
-  cv.width = Math.max(300, Math.round(r.width)) * dpr; cv.height = 150 * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
-  let down = false;
-  const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); const [a, b] = pt(e); g.beginPath(); g.moveTo(a, b); g.lineTo(a + .1, b + .1); g.stroke(); drawn = true; e.preventDefault(); });
-  cv.addEventListener('pointermove', e => { if (!down) return; const [a, b] = pt(e); g.lineTo(a, b); g.stroke(); });
-  const up = () => { down = false; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  $('clr').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); drawn = false; };
-  const name = () => $('sn').value.trim();
-  const finish = (status, via, sig) => { x.status = status; x.decided = Date.now(); x.signedBy = name(); x.via = via; x.sig = sig; save(); head(); drawEdit(); UI.toast(status === 'Approved' ? 'Approved' : 'Marked as declined'); };
-  $('ok').onclick = () => {
-    if (!name()) { $('sn').focus(); return UI.toast('Add the customer\'s name first'); }
-    if (!drawn) return UI.toast('Ask them to sign in the box first');
-    const s = document.createElement('canvas'); s.width = 360; s.height = 144; const sg = s.getContext('2d'); sg.drawImage(cv, 0, 0, s.width, s.height);
-    finish('Approved', 'signature', s.toDataURL('image/png'));
-  };
-  $('msg').onclick = () => { if (!name()) { $('sn').focus(); return UI.toast('Add the customer\'s name first'); } if (confirm(`Record that ${name()} agreed to this by text or email?`)) finish('Approved', 'message', ''); };
-  $('no').onclick = () => { if (confirm('Mark this extra work as declined?')) finish('Declined', 'declined', ''); };
+  UI.signPad($('sign'), {name: x.customer.name, approve: 'Approve', onDone: r => {
+    x.status = r.status; x.decided = Date.now(); x.signedBy = r.name; x.via = r.via; x.sig = r.sig; save(); head(); drawEdit();
+    UI.toast(r.status === 'Approved' ? 'Approved' : 'Marked as declined');
+  }});
 }
 $('sign').addEventListener('click', e => { if (e.target.id === 'reopen') { x.status = x.sent ? 'Sent' : 'Draft'; x.decided = 0; x.signedBy = ''; x.sig = ''; x.via = ''; save(); head(); drawEdit(); } });
 

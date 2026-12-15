@@ -16,6 +16,8 @@
 <div class="card doc" id="doc" style="padding:18px"></div>
 <div class="noprint">
 <div class="row" style="margin:6px 0 14px"><button class="btn main grow" id="pdf" type="button">Send as PDF</button><button class="btn" id="txt" type="button">Send as text</button></div>
+<h2>Customer sign-off</h2>
+<div class="card" id="sign"></div>
 <h2>Status</h2>
 <div class="row" id="stBtns" style="margin-bottom:6px"></div>
 <div id="invBox"></div>
@@ -51,32 +53,52 @@ function docHTML() {
 <table style="width:100%;border-collapse:collapse">${rows}${tot('Subtotal', money(q.subtotal))}${q.vatOn ? tot('VAT at 20%', money(q.vat)) : ''}${tot('Total', money(q.total), true)}</table>
 ${!q.vatOn ? `<div style="color:#6b6257;font-size:.85em;margin-top:4px">${pr.vatNo ? '' : 'No VAT charged.'}</div>` : ''}
 ${q.notes ? `<div style="margin-top:14px;white-space:pre-wrap">${esc(q.notes)}</div>` : ''}
-<div style="margin-top:16px;color:#6b6257;font-size:.85em;white-space:pre-wrap">${esc(q.terms)}</div></div>`;
+<div style="margin-top:16px;color:#6b6257;font-size:.85em;white-space:pre-wrap">${esc(q.terms)}</div>
+${UI.signHTML({state: signed() ? 'approved' : q.status === 'Declined' && q.via === 'declined' ? 'declined' : '', by: q.signedBy, at: q.decided, via: q.via, sig: q.sig}, 'ACCEPTED', 'accept this quote')}</div>`;
 }
 function textQuote() {
   return [`${q.number} · ${q.title}`, q.customer.name && `For ${q.customer.name}`, q.scope, '', ...q.items.map(i => `${i.d}: ${money(i.amt)}`), `Subtotal: ${money(q.subtotal)}`, q.vatOn && `VAT at 20%: ${money(q.vat)}`, `Total: ${money(q.total)}`, '', `Valid until ${T.day(q.expires)}.`, q.notes, '', q.terms].filter(x => x !== false && x != null).join('\n');
 }
+const signed = () => q.status === 'Accepted' && (q.via === 'signature' || q.via === 'message');
 function head() {
   const late = ['Draft', 'Sent'].includes(q.status) && Date.now() > q.expires;
   $('h').textContent = q.number; $('sub').textContent = `${q.status}${late ? ' · expired ' + T.day(q.expires) : ''} · ${money(q.total)}`;
   $('warn').innerHTML = (pr.business || pr.name) ? '' : '<div class="jobbar noprint"><span>Add your business name and contact details so they show on the quote.</span><a href="profile.html">Open Profile</a></div>';
   $('doc').innerHTML = docHTML();
+  drawSign();
   $('invBox').innerHTML = job && q.status === 'Accepted' ? `<div class="card"><b>Ready to be paid?</b><p class="muted" style="margin:2px 0 10px">${T.data().invoices.filter(i => i.quoteId === q.id).length ? 'Add another invoice for this quote.' : 'Take a deposit or invoice the whole job.'}</p><button class="btn main" id="mkInv" type="button">＋ Create invoice</button></div>` : '';
   $('stBtns').innerHTML = ['Draft', 'Sent', 'Accepted', 'Declined'].map(s => `<button class="btn small ${q.status === s ? 'main' : ''}" data-st="${s}" type="button">${s === 'Sent' ? 'Mark as sent' : s === 'Accepted' ? 'Customer accepted' : s === 'Declined' ? 'Customer declined' : 'Draft'}</button>`).join('');
 }
-function setStatus(s) {
+function setStatus(s, keepSign) {
   q.status = s;
+  if (!keepSign) { q.signedBy = ''; q.sig = ''; q.via = ''; q.decided = 0; }
   if (job) {
     if (s === 'Accepted' && ['Enquiry', 'Estimating', 'Quoted'].includes(job.status)) job.status = 'Approved';
     if (s === 'Sent' && ['Enquiry', 'Estimating'].includes(job.status)) job.status = 'Quoted';
     job.updated = Date.now();
   }
-  T.save(); head();
+  T.save(); head(); drawEdit();
 }
 $('invBox').addEventListener('click', e => { if (e.target.id === 'mkInv') UI.invoiceSheet(job, q); });
 $('stBtns').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) setStatus(b.dataset.st); });
 
+/* customer sign-off: finger signature on the phone, agreed by message, or declined */
+function drawSign() {
+  const rec = q.via === 'signature' || q.via === 'message' || q.via === 'declined';
+  if (rec && (signed() || q.status === 'Declined')) {
+    $('sign').innerHTML = `<p style="margin:0 0 10px"><b>${signed() ? 'Accepted' : 'Declined'}</b> ${q.signedBy ? 'by ' + esc(q.signedBy) + ' ' : ''}on ${esc(T.day(q.decided))}${q.via === 'message' ? ' (agreed by text or email)' : ''}.</p><p class="muted" style="margin:0 0 10px">The quote is locked while the sign-off stands. To change it, reopen it. That clears the sign-off.</p><button class="btn" id="reopen" type="button">Reopen the quote</button>`;
+    return;
+  }
+  UI.signPad($('sign'), {name: q.customer.name, approve: 'Accept quote', onDone: r => {
+    setStatus(r.status === 'Approved' ? 'Accepted' : 'Declined', true);
+    q.signedBy = r.name; q.sig = r.sig; q.via = r.via; q.decided = Date.now(); T.save(); head(); drawEdit();
+    UI.toast(r.status === 'Approved' ? 'Quote accepted' : 'Marked as declined');
+  }});
+}
+$('sign').addEventListener('click', e => { if (e.target.id === 'reopen') setStatus('Sent'); });
+
 function drawEdit() {
+  if (signed()) { $('edit').innerHTML = '<p class="muted" style="margin:0">Locked while the customer\'s sign-off stands.</p>'; return; }
   $('edit').innerHTML = q.items.map((i, n) => `<div class="mrow" data-n="${n}"><input class="d" type="text" value="${esc(i.d)}" aria-label="Description" style="flex:3;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px">
 <input class="a" type="number" inputmode="decimal" step="0.01" value="${i.amt}" aria-label="Amount in pounds" style="flex:1.2;min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px"><button class="btn small danger" data-rm aria-label="Remove line">✕</button></div>`).join('') +
 `<button class="btn small" id="addLine" type="button" style="margin:8px 0 14px">＋ Add a line (extra work, discount as a minus)</button>
@@ -101,6 +123,7 @@ $('edit').addEventListener('click', e => {
   if (e.target.id === 'addLine') { q.items.push({d: 'Extra work', amt: 0}); recalc(); drawEdit(); }
 });
 $('refresh').onclick = () => {
+  if (signed()) { UI.toast('Reopen the quote first.'); return; }
   if (!job || !job.planSummary) { UI.toast('The job has no stud wall to update from.'); return; }
   if (!confirm('Replace the lines with the job\'s current figures? Any edits to the lines will be lost.')) return;
   T.makeQuote(job, q); head(); drawEdit(); UI.toast('Updated from the job');

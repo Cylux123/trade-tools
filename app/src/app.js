@@ -344,6 +344,41 @@
     try { await navigator.clipboard.writeText(text); UI.toast(done || 'Text copied'); } catch (e) { UI.toast('Copy blocked here'); }
   };
 
+  /* Customer sign-off, shared by quotes and extra work. The customer draws a signature on the phone, or you record that they agreed by text or email, or that they declined. */
+  UI.safeSig = v => /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(v || '') ? v : '';
+  UI.signHTML = (r, word, what) => {
+    if (r.state === 'approved') return `<div style="margin-top:18px;padding:10px 12px;border:2px solid #2f7d4f;border-radius:8px"><b style="color:#2f7d4f">${esc(word)}</b> by ${esc(r.by)} on ${esc(T.day(r.at))}${r.via === 'message' ? ' (agreed by message)' : ''}${UI.safeSig(r.sig) ? `<div><img alt="Signature of ${esc(r.by)}" src="${UI.safeSig(r.sig)}" style="height:60px;max-width:100%"></div>` : ''}</div>`;
+    if (r.state === 'declined') return `<div style="margin-top:18px;padding:10px 12px;border:2px solid #6b6257;border-radius:8px"><b>DECLINED</b> by ${esc(r.by || 'the customer')} on ${esc(T.day(r.at))}.</div>`;
+    return `<div style="margin-top:22px"><div style="border-bottom:1px solid #1c1915;height:46px"></div><div style="color:#6b6257;font-size:.85em;margin-top:4px">Customer signature and date, to ${esc(what)}</div></div>`;
+  };
+  UI.signPad = (el, o) => {
+    el.innerHTML = `<label class="f">Customer name<input id="sn" type="text" value="${esc(o.name || '')}" autocomplete="off"></label>
+<div class="muted" style="margin:0 0 4px">Sign with a finger</div><canvas class="sigpad" id="pad" aria-label="Signature area"></canvas>
+<div class="row" style="margin:10px 0"><button class="btn main grow" id="ok" type="button">${esc(o.approve || 'Approve')}</button><button class="btn" id="clr" type="button">Clear</button></div>
+<div class="row"><button class="btn small" id="msg" type="button">They agreed by text or email</button><button class="btn small danger" id="no" type="button">Declined</button></div>`;
+    const q = id => el.querySelector('#' + id), cv = q('pad'), r = cv.getBoundingClientRect(), dpr = 2;
+    cv.width = Math.max(300, Math.round(r.width)) * dpr; cv.height = 150 * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
+    let down = false, drawn = false;
+    const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); const [a, b] = pt(e); g.beginPath(); g.moveTo(a, b); g.lineTo(a + .1, b + .1); g.stroke(); drawn = true; e.preventDefault(); });
+    cv.addEventListener('pointermove', e => { if (!down) return; const [a, b] = pt(e); g.lineTo(a, b); g.stroke(); });
+    const up = () => { down = false; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    q('clr').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); drawn = false; };
+    const name = () => q('sn').value.trim();
+    const need = () => { if (name()) return true; q('sn').focus(); UI.toast('Add the customer\'s name first'); return false; };
+    const done = (status, via, sig) => o.onDone({status, via, name: name(), sig});
+    q('ok').onclick = () => {
+      if (!need()) return;
+      if (!drawn) return UI.toast('Ask them to sign in the box first');
+      const s = document.createElement('canvas'); s.width = 360; s.height = 144; s.getContext('2d').drawImage(cv, 0, 0, s.width, s.height);
+      done('Approved', 'signature', s.toDataURL('image/png'));
+    };
+    q('msg').onclick = () => { if (need() && confirm(`Record that ${name()} agreed to this by text or email?`)) done('Approved', 'message', ''); };
+    q('no').onclick = () => { if (confirm('Mark this as declined?')) done('Declined', 'declined', ''); };
+  };
+
   /* The "Create invoice" pop-up, used on the job page and the quote page. */
   UI.invoiceSheet = (job, quote) => {
     const d = T.data();
