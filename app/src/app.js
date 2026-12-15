@@ -119,6 +119,9 @@
     `<a href="${href}"${href === here ? ' aria-current="page"' : ''}><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">${icons[ic]}</svg>${label}</a>`).join('');
   document.body.appendChild(nav);
 
+  /* a message left by the screen before this one (for example after setting prices) */
+  try { const m = sessionStorage.getItem('tt-toast'); if (m) { sessionStorage.removeItem('tt-toast'); setTimeout(() => UI.toast(m), 400); } } catch (e) {}
+
   /* ---------- the tool pages: back link and the job they belong to ---------- */
   const toolPage = ['stud-wall-planner.html', 'site-tools.html'].includes(page);
   const job = jobId ? T.job(jobId) : null;

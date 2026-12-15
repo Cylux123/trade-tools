@@ -57,7 +57,7 @@ const show = (kind, text) => { const m = $('msg'); m.hidden = !text; m.className
 const mode = up => { $('fUp').hidden = !up; $('fIn').hidden = up; $('tUp').setAttribute('aria-pressed', up); $('tIn').setAttribute('aria-pressed', !up); show('', ''); };
 $('tUp').onclick = () => mode(true); $('tIn').onclick = () => mode(false);
 if (!A.configured) { $('local').hidden = false; $('uPwWrap').hidden = true; }
-const done = () => location.replace('index.html');
+const done = () => { const d = T.data(); location.replace(d.profile.setupDone || (d.prices || []).length ? 'index.html' : 'setup.html'); };
 const busy = (b, on, label) => { b.disabled = on; b.textContent = on ? 'Please wait…' : label; };
 const bad = t => { show('bad', t); };
 $('fUp').onsubmit = async e => {
