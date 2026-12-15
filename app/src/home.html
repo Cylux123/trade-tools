@@ -22,6 +22,11 @@ main{padding:20px 16px 8px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 a.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:18px;aspect-ratio:1/0.92;padding:16px;background:var(--card);border:1px solid var(--rule);border-radius:20px;color:var(--ink);text-decoration:none;box-shadow:0 2px 0 var(--rule);transition:transform .08s}
 a.tile:active{transform:scale(.97)}
+a.tile::after{content:'›';position:absolute;top:8px;right:14px;font-size:26px;line-height:1;color:var(--soft)}
+a.tile.wide{padding-right:40px}
+a.tile.wide::after{top:50%;transform:translateY(-52%);color:var(--red)}
+.sec.first{margin-top:0}
+#jobs a::after{content:'›';font-size:22px;color:var(--soft);margin-left:4px}
 a.tile .ic{width:58px;height:58px;border-radius:16px;background:var(--tint);display:grid;place-items:center;color:var(--red)}
 a.tile .ic svg{width:34px;height:34px}
 a.tile b{display:block;font-size:18px;line-height:1.15}
@@ -45,14 +50,15 @@ footer{padding:14px 20px 20px;color:var(--soft);font-size:13px}
 <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#1c1915"/><g stroke="#e8cf9f" stroke-width="3.2" fill="none"><rect x="10" y="9" width="24" height="20"/><path d="M18 9v20M26 9v20M10 19h24"/></g><path d="M9 35h26" stroke="#c63b22" stroke-width="3.2" stroke-linecap="round"/></svg>
 <div><h1>Trade Tools</h1><p class="tag">Get paid in full</p></div>
 </div>
-<p class="hello" id="hello">Measure it, price it, send it.</p>
 </header>
 <main>
+<div class="sec first"><h2>At a glance</h2></div>
 <div class="stats">
-<a class="stat" href="business.html" style="text-decoration:none;color:inherit"><b id="sOpen">£0</b><span id="sOpenL">Quotes out</span></a>
-<a class="stat" href="jobs.html" style="text-decoration:none;color:inherit"><b id="sWork">0</b><span>Jobs in progress</span></a>
+<div class="stat"><b id="sOpen">£0</b><span id="sOpenL">Quotes out</span></div>
+<div class="stat"><b id="sWork">0</b><span>Jobs in progress</span></div>
 </div>
 <div id="alert"></div>
+<div class="sec"><h2>Tap to start</h2></div>
 <div class="grid">
 <a class="tile wide" href="job.html?new=1"><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 8v24M8 20h24"/></svg></div><div><b>New job</b><span>Start with the customer, then measure and quote</span></div></a>
 <a class="tile" href="stud-wall-planner.html"><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="6" y="6" width="28" height="28"/><path d="M15.5 6v28M24.5 6v28M6 20h28"/></svg></div><div><b>Stud wall planner</b><span>Frame, cut list, order, quote</span></div></a><a class="tile" href="cutlist.html"><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="4" y="8" width="32" height="7"/><rect x="4" y="19" width="20" height="7"/><rect x="4" y="30" width="26" height="5"/><path d="M28 17v11" stroke-dasharray="3 3"/></svg></div><div><b>Cutting list</b><span>Fewest lengths, least waste</span></div></a><a class="tile" href="site-tools.html#level"><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="3" y="14" width="34" height="12" rx="3"/><rect x="15" y="17" width="10" height="6" rx="3"/></svg></div><div><b>Spirit level</b><span>Buzzes when level</span></div></a><a class="tile" href="site-tools.html#ar"><div class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M8 30 32 10"/><circle cx="8" cy="30" r="3"/><circle cx="32" cy="10" r="3"/><path d="M4 6v6M4 6h6M36 34v-6M36 34h-6"/></svg></div><div><b>AR tape</b><span>Point and tap to measure</span></div></a>
@@ -66,8 +72,7 @@ footer{padding:14px 20px 20px;color:var(--soft);font-size:13px}
 <script src="art.js"></script>
 <script src="app.js"></script>
 <script>
-const T = TT, d = T.data(), $ = id => document.getElementById(id), h = new Date().getHours();
-$('hello').textContent = (h < 12 ? 'Morning.' : h < 18 ? 'Afternoon.' : 'Evening.') + ' Measure it, price it, send it.';
+const T = TT, d = T.data(), $ = id => document.getElementById(id);
 const out = d.quotes.filter(q => ['Draft', 'Sent'].includes(q.status));
 $('sOpen').textContent = T.gbp(out.reduce((t, q) => t + q.total, 0));
 $('sOpenL').textContent = out.length === 1 ? '1 quote out' : out.length + ' quotes out';

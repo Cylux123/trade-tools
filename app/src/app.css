@@ -94,3 +94,11 @@ dialog.sheet h3{margin:0 0 12px;font-size:20px}
 .card.row{flex-wrap:nowrap}
 .card.row .gart{align-self:center}
 .card.link.row{display:flex;align-items:center;gap:12px}
+
+/* Look at vs tap: flat tinted tiles are readouts, raised white cards with a ledge and an arrow are buttons */
+.stat{background:var(--tint)!important;border:0!important;border-radius:14px!important;padding:10px 14px!important}
+.stat b{font-size:22px!important}
+.card.link,a.tile,#jobs a{box-shadow:0 2px 0 var(--rule)}
+.card.link:active,#jobs a:active{transform:scale(.985)}
+.card.link:not(.row){position:relative;padding-right:36px}
+.card.link:not(.row)::after{content:'›';position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:24px;color:var(--soft)}
