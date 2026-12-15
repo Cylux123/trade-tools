@@ -186,3 +186,12 @@ html[data-font=inter] nav.tabbar a{letter-spacing:0}
 
 header.top,header.app{position:relative}
 .pricelink{position:absolute;top:calc(env(safe-area-inset-top) + 14px);right:16px;display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1.5px solid currentColor;border-radius:999px;color:inherit;text-decoration:none;font-weight:700;font-size:14px;line-height:1}
+
+/* the bottom bar: taller, floating a little above the edge, with rounded corners */
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom) + 28px)!important}
+nav.tabbar,html[data-look] nav.tabbar{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);height:76px;padding-bottom:0;border:1px solid var(--rule,var(--line,#e6dccb));border-radius:28px!important;box-shadow:0 6px 22px rgba(0,0,0,.16);overflow:hidden}
+html[data-look=hivis] nav.tabbar{border:0;border-top:4px solid #FFC800}
+html[data-look=blueprint] nav.tabbar{border:1.5px solid #6FD3FF}
+nav.tabbar a svg{width:28px;height:28px}
+nav.tabbar a{gap:5px}
+@media (min-width:700px){nav.tabbar,html[data-look] nav.tabbar{left:50%;right:auto;width:520px;transform:translateX(-50%);border-radius:28px!important}}
