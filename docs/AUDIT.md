@@ -6,7 +6,7 @@ Written at the start of Milestone 1 (14 December 2026), as the product blueprint
 - **Website:** three self-contained HTML files (`index.html`, `stud-wall-planner.html`, `site-tools.html`), served by GitHub Pages. No build step.
 - **App:** `app/`. A Capacitor 9 iPhone shell around the same pages. `app/scripts/copy-web.mjs` builds `app/www` from the website pages plus the app's own screens in `app/src`. Native code is `app/ios/App/App/TradeNative.swift` (ARKit tape measure, PDF).
 - **Data:** on the phone only (`app/src/store.js`): localStorage, mirrored into the iPhone's preferences store in the app. One JSON document with customers, jobs, quotes and business details. Backup and restore from Profile.
-- **No accounts, no server, no cost.**
+- **Accounts are login only (see ACCOUNTS.md); business data stays on the phone. No cost.**
 
 ## Screens (after Milestone 1)
 | Screen | What it does |

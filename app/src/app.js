@@ -178,7 +178,7 @@
     }
 
     /* every time the plan recalculates, keep a summary in the job for the quote and the order */
-    document.addEventListener('plan', () => {
+    const onPlan = () => {
       if (!job || !window.__plan) return;
       const {s, r, mk, order} = window.__plan, b = r.best;
       const items = [{d: `Timber ${s.timber}, ${b.metres.toFixed(1)} m`, amt: r.cT * mk}];
@@ -196,7 +196,9 @@
       job.updated = Date.now(); T.save();
       const q = $('mkQuote'); if (q) q.disabled = false;
       const n = $('quoteMsg2'); if (n) n.textContent = '';
-    });
+    };
+    document.addEventListener('plan', onPlan);
+    if (window.__plan) onPlan(); /* the planner may have drawn before this file loaded */
 
     const row = $('copyQuote') && $('copyQuote').parentElement;
     if (row) {

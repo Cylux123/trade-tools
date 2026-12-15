@@ -11,7 +11,7 @@
   const DEFAULT_TERMS = 'This quote is based on the measurements and scope above. Quantities are estimates and may change once the site has been checked. Extra work will be quoted and agreed with you before it starts.';
   const blank = () => ({
     v: 1, qn: 0, inn: 0, customers: [], jobs: [], quotes: [], invoices: [],
-    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: 'inter'}
+    profile: {business: '', name: '', phone: '', email: '', address: '', vatNo: '', validity: 30, terms: DEFAULT_TERMS, payDays: 7, payInfo: '', look: '', font: 'inter', account: null, skipAccount: false}
   });
 
   let data;
@@ -94,6 +94,8 @@
 
   const T = {
     data: () => data, LOOKS, FONTS, PHOTO_TAGS,
+    account: () => data.profile.account || null,
+    needsAuth() { const a = data.profile.account; if (!a) return !data.profile.skipAccount; return a.mode === 'cloud' && !localStorage.getItem('tt-session'); },
     setFont(id, keep = true) { applyFont(id); if (keep) { data.profile.font = id; save(); } },
     setLook(id, keep = true) { applyLook(id); if (keep) { data.profile.look = id; save(); } }, save, uid, native, STATUSES,
     gbp: n => (+n || 0).toLocaleString('en-GB', {style: 'currency', currency: 'GBP'}),
@@ -157,7 +159,7 @@
       data = Object.assign(b, o, {profile: Object.assign(b.profile, o.profile || {})});
       save();
     },
-    eraseAll() { data = blank(); save(); T.photoClear().catch(() => {}); },
+    eraseAll() { data = blank(); localStorage.removeItem('tt-session'); save(); T.photoClear().catch(() => {}); },
     async photoAdd(jobId, file, tag) {
       const f = await shrink(file);
       const rec = {id: uid(), jobId, blob: f.full, thumb: f.thumb, w: f.w, h: f.h, tag: PHOTO_TAGS.includes(tag) ? tag : 'During', caption: '', at: file.lastModified > 0 ? file.lastModified : Date.now()};
@@ -192,3 +194,6 @@
     }
   }
 })();
+
+/* First launch (and after signing out): the welcome screen comes before everything else. */
+if (!/welcome\.html$/.test(location.pathname) && window.TT.needsAuth()) { document.documentElement.style.visibility = 'hidden'; location.replace('welcome.html'); }

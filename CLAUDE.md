@@ -16,7 +16,7 @@ Tools and website for UK builders and carpenters, built and run by Claude for th
 
 ## App (`app/`)
 - Capacitor iPhone app around the same pages. Build the web layer with `node scripts/copy-web.mjs` (Node 24). Own screens are in `app/src`; the website pages are copied and given the shared shell by that script.
-- Data is on the phone only (`app/src/store.js`). Do not add accounts or servers without the owner agreeing.
+- Business data is on the phone only (`app/src/store.js`). Accounts (email login only: name, business, email) were approved by the owner and use Supabase Auth, see `docs/ACCOUNTS.md`. Do not move jobs, customers, quotes, invoices or photos to a server, and do not add other servers, without the owner agreeing.
 - Mac builds run only by hand from the Actions tab (GitHub's Mac runners are slow).
 - See `docs/AUDIT.md` for screens, gaps and risks.
 
