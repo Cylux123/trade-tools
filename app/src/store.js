@@ -149,18 +149,37 @@
       const j = T.job(id); if (!j) return null;
       const copy = JSON.parse(JSON.stringify(j));
       Object.assign(copy, {id: uid(), title: T.jobTitle(j) + ' (copy)', status: 'Enquiry', created: Date.now(), updated: Date.now()});
-      copy.measures.forEach(m => { m.id = uid(); });
+      copy.measures.forEach(m => { m.id = uid(); }); copy.costs = [];
       data.jobs.unshift(copy); save(); return copy;
     },
     exportText: () => JSON.stringify(data, null, 1),
+    /* A backup with photos (Pro to make; any backup can be restored). Photos are written into the file as text. */
+    async exportFull() {
+      const asText = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => rej(f.error); f.readAsDataURL(b); });
+      const all = await rq((await store('readonly')).getAll()), photos = [];
+      for (const p of all) photos.push(Object.assign({}, p, {blob: await asText(p.blob), thumb: await asText(p.thumb)}));
+      return JSON.stringify(Object.assign({}, data, {photos}));
+    },
+    async importPhotos(list) {
+      if (!Array.isArray(list) || !list.length) return 0;
+      await T.photoClear(); let n = 0;
+      for (const p of list) {
+        if (!p || !/^data:image\/jpeg;base64,/.test(p.blob || '') || !/^data:image\/jpeg;base64,/.test(p.thumb || '')) continue;
+        const [blob, thumb] = await Promise.all([fetch(p.blob).then(r => r.blob()), fetch(p.thumb).then(r => r.blob())]);
+        await rq((await store('readwrite')).put(Object.assign({}, p, {blob, thumb}))); n++;
+      }
+      return n;
+    },
     importText(text) {
-      const o = JSON.parse(text);
+      const o = JSON.parse(text); const photos = Array.isArray(o && o.photos) ? o.photos : []; if (o) delete o.photos;
       if (!o || o.v !== 1 || !Array.isArray(o.jobs) || !Array.isArray(o.customers) || !Array.isArray(o.quotes)) throw new Error('This is not a Trade Tools backup file.');
       const b = blank();
+      const keep = data.profile.plan; /* the plan belongs to this phone, not to a backup file */
       data = Object.assign(b, o, {profile: Object.assign(b.profile, o.profile || {})});
-      save();
+      if (keep) data.profile.plan = keep; else delete data.profile.plan;
+      save(); return photos;
     },
-    eraseAll() { data = blank(); localStorage.removeItem('tt-session'); save(); T.photoClear().catch(() => {}); },
+    eraseAll() { const keep = data.profile.plan; data = blank(); if (keep) data.profile.plan = keep; localStorage.removeItem('tt-session'); save(); T.photoClear().catch(() => {}); },
     async photoAdd(jobId, file, tag) {
       const f = await shrink(file);
       const rec = {id: uid(), jobId, blob: f.full, thumb: f.thumb, w: f.w, h: f.h, tag: PHOTO_TAGS.includes(tag) ? tag : 'During', caption: '', at: file.lastModified > 0 ? file.lastModified : Date.now()};

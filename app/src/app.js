@@ -110,7 +110,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html', 'calc.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html', 'calc.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -796,6 +796,53 @@ ${q ? `<p class="muted" style="margin-top:-6px">From ${esc(q.number)}, ${T.gbp(q
     sh.querySelector('#iok').onclick = () => {
       const inv = T.makeInvoice(job, q, k.value, {pct: pct.value, label: lab.value.trim()});
       sh.close(); location.href = 'invoice.html?id=' + encodeURIComponent(inv.id);
+    };
+  };
+  /* ---------- plans: Free and Pro ----------
+     Free keeps everything the app already did. Pro adds profit per job, the chase list, price-file import,
+     backup with photos and branded documents. The plan is kept on the phone. A real subscription comes from the
+     App Store: when the native layer provides window.TTStore, the preview trial below must not be used. */
+  T.guessCat = guessCat;
+  T.PLAN = {month: 12.99, year: 119, trialDays: 14};
+  T.plan = () => { const p = T.data().profile; if (!p.plan || typeof p.plan !== 'object') p.plan = {tier: 'free'}; return p.plan; };
+  T.isPro = () => { const p = T.plan(); return p.tier === 'pro' && (!p.until || Date.now() < p.until); };
+  T.yearSaving = () => p2(T.PLAN.month * 12 - T.PLAN.year);
+  T.startTrial = period => {
+    const p = T.plan(); if (p.trialUsed || window.TTStore) return false;
+    Object.assign(p, {tier: 'pro', src: 'trial', period: period === 'month' ? 'month' : 'year', since: Date.now(), until: Date.now() + T.PLAN.trialDays * 864e5, trialUsed: true});
+    T.save(); return true;
+  };
+  T.endPlan = () => { const p = T.plan(); p.tier = 'free'; delete p.until; T.save(); };
+  /* money on a job, before VAT: what was billed (or quoted, if nothing is billed yet) against the costs entered */
+  T.COST_KINDS = ['Materials', 'Labour', 'Other'];
+  T.jobMoney = j => {
+    const d = T.data(), qs = d.quotes.filter(q => q.jobId === j.id && q.status === 'Accepted');
+    const invs = d.invoices.filter(i => i.jobId === j.id && (i.sent || T.invPaid(i) > 0));
+    const quoted = p2(qs.reduce((t, q) => t + (+q.subtotal || 0), 0)), invoiced = p2(invs.reduce((t, i) => t + (+i.subtotal || 0), 0));
+    const by = {}; (j.costs || []).forEach(c => { by[c.kind] = p2((by[c.kind] || 0) + (+c.amt || 0)); });
+    const costs = p2((j.costs || []).reduce((t, c) => t + (+c.amt || 0), 0)), base = invoiced > 0 ? invoiced : quoted;
+    return {quoted, invoiced, costs, by, base, basis: invoiced > 0 ? 'invoiced' : quoted > 0 ? 'quoted' : '', profit: p2(base - costs), margin: base > 0 && costs > 0 ? Math.round((base - costs) / base * 1000) / 10 : null};
+  };
+  /* the chase list: sent invoices that are overdue or due within three days, and which message to send next */
+  T.chaseList = () => T.data().invoices.filter(i => i.sent && T.invStatus(i) !== 'Paid' && (T.invStatus(i) === 'Overdue' || i.due - Date.now() < 3 * 864e5)).sort((a, b) => a.due - b.due);
+  T.chaseTone = i => { if (T.invStatus(i) !== 'Overdue') return 'soon'; const n = T.daysLate(i); return n < 7 ? 'friendly' : n < 14 ? 'firm' : 'final'; };
+  T.chaseLog = (i, tone) => { (i.chased = i.chased || []).push({at: Date.now(), tone}); T.save(); };
+  T.chaseLast = i => (i.chased || []).length ? i.chased[i.chased.length - 1] : null;
+  const TONE = {soon: 'Reminder before it is due', friendly: 'Friendly reminder', firm: 'Firm reminder', final: 'Final reminder'};
+  T.toneName = t => TONE[t] || 'Reminder';
+  /* a locked feature: say what it is and offer the Pro page */
+  UI.proSheet = (name, text) => {
+    const d = UI.sheet(`<h3>${esc(name)}</h3><p>${esc(text || '')}</p><p class="muted">This is part of Trade Tools Pro. Everything you already use stays free.</p>
+<div class="row"><a class="btn main grow" id="psee" href="pro.html?from=${encodeURIComponent(page)}">See Pro</a><button class="btn" id="pno" type="button">Not now</button></div>`);
+    d.querySelector('#pno').onclick = () => d.close(); return d;
+  };
+  UI.lockCard = (title, text, id) => `<div class="card prolock"><div class="row between"><b>${esc(title)}</b><span class="pill pro">Pro</span></div><p class="muted" style="margin:6px 0 10px">${esc(text)}</p><a class="btn" href="pro.html?from=${encodeURIComponent(page)}"${id ? ` id="${id}"` : ''}>See what Pro adds</a></div>`;
+  /* logo and colour on quotes, invoices, extra work and receipts (Pro) */
+  UI.docBrand = () => {
+    const p = T.data().profile, pro = T.isPro();
+    return {
+      accent: pro && /^#[0-9a-f]{6}$/i.test(p.accent || '') ? p.accent : '#c63b22',
+      logo: pro && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(p.logo || '') ? `<img src="${p.logo}" alt="" style="max-height:56px;max-width:180px;display:block;margin-bottom:8px">` : ''
     };
   };
   /* ---------- stud wall planner in the app: prices come from My prices, labour days are worked out, quick heights ---------- */

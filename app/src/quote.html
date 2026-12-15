@@ -43,8 +43,8 @@ function docHTML() {
   const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
   const c = q.customer || {};
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
-<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
-<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:#c63b22">QUOTE</div><div>${esc(q.number)}</div></td></tr></table>
+<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top">${UI.docBrand().logo}<div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:${UI.docBrand().accent}">QUOTE</div><div>${esc(q.number)}</div></td></tr></table>
 <div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Prepared for</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></div>
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(q.created))}</span><br><span style="white-space:nowrap">Valid until: <b>${esc(T.day(q.expires))}</b></span>${q.site ? '<br>Site: ' + esc(q.site) : ''}</div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(q.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(q.scope)}</div>

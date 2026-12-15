@@ -50,6 +50,9 @@
 <h2>Calculations</h2>
 <div class="card" id="calcCard"></div>
 
+<h2>Profit</h2>
+<div id="profCard"></div>
+
 <h2>Quotes</h2>
 <div id="quotes"></div>
 
@@ -262,7 +265,38 @@ $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
   if (confirm(`Delete “${T.jobTitle(job)}” with its quotes, invoices and photos? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
-function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawCalcs(); drawQuotes(); drawInvoices(); drawExtras(); }
+/* profit (Pro) */
+function drawProfit() {
+  const el = $('profCard');
+  if (!T.isPro()) { el.innerHTML = UI.lockCard('Profit on this job', 'Add what you spent and see what you really made, before VAT. Keep an eye on the margin job by job.'); return; }
+  const m = T.jobMoney(job || {id: '', costs: []}), cs = ((job && job.costs) || []).slice().sort((a, b) => b.at - a.at);
+  el.innerHTML = `<div class="card">${m.basis ? `<div class="prow2"><span>${m.basis === 'invoiced' ? 'Invoiced' : 'Quoted'} (before VAT)</span><b>${T.gbp(m.base)}</b></div>` : '<p class="muted" style="margin:0 0 6px">Nothing is quoted or invoiced yet, so profit shows once it is.</p>'}
+<div class="prow2"><span>Costs so far</span><b>${T.gbp(m.costs)}</b></div>
+${T.COST_KINDS.filter(k => m.by[k]).map(k => `<div class="prow2 muted" style="padding-top:0"><span>· ${k}</span><span>${T.gbp(m.by[k])}</span></div>`).join('')}
+<div class="prow2 t"><span>Profit${m.margin != null ? ' · ' + m.margin + '%' : ''}</span><b class="${m.profit < 0 ? 'bad' : m.basis ? 'good' : ''}">${T.gbp(m.profit)}</b></div>
+${cs.length ? `<div style="margin-top:8px">${cs.map(c => `<div class="prow2"><span>${esc(c.kind)}${c.note ? ' · ' + esc(c.note) : ''}<br><small class="muted">${T.day(c.at)}</small></span><span>${T.gbp(c.amt)} <button class="btn small" type="button" data-rmc="${esc(c.id)}" aria-label="Remove cost">✕</button></span></div>`).join('')}</div>` : ''}
+<div class="row" style="margin-top:10px"><button class="btn main" id="addCost" type="button">＋ Add a cost</button></div>
+<p class="muted" style="margin:10px 0 0;font-size:13px">Profit is before VAT and tax. It only counts what you enter here.</p></div>`;
+}
+$('profCard').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rmc]');
+  if (rm && job) { job.costs = (job.costs || []).filter(c => c.id !== rm.dataset.rmc); T.touch(job); drawProfit(); return; }
+  if (e.target.id !== 'addCost') return;
+  ensure(); let kind = 'Materials';
+  const d = UI.sheet(`<h3>Add a cost</h3><div class="chips" id="ck" role="radiogroup" aria-label="Kind of cost">${T.COST_KINDS.map(k => `<button class="chip" type="button" role="radio" data-k="${k}" aria-checked="${k === kind}" aria-pressed="${k === kind}">${k}</button>`).join('')}</div>
+<label class="f">What for<input id="cn" type="text" placeholder="e.g. Timber from the merchant" autocomplete="off"></label>
+<label class="f">Amount, before VAT (£)<input id="ca" type="number" inputmode="decimal" min="0" step="0.01"></label>
+<div class="row"><button class="btn main grow" id="cok" type="button">Save cost</button><button class="btn" id="cno" type="button">Cancel</button></div>`);
+  d.querySelector('#ck').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; d.querySelectorAll('#ck .chip').forEach(x => { x.setAttribute('aria-pressed', x === b); x.setAttribute('aria-checked', x === b); }); });
+  d.querySelector('#cno').onclick = () => d.close();
+  d.querySelector('#cok').onclick = () => {
+    const amt = Math.round((+d.querySelector('#ca').value || 0) * 100) / 100;
+    if (!(amt > 0)) { UI.toast('Enter the amount'); return; }
+    (job.costs = job.costs || []).push({id: T.uid(), at: Date.now(), kind, note: d.querySelector('#cn').value.trim(), amt});
+    T.touch(job); d.close(); drawProfit();
+  };
+});
+function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawCalcs(); drawProfit(); drawQuotes(); drawInvoices(); drawExtras(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 

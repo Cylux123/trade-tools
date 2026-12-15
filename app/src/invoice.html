@@ -45,8 +45,8 @@ function docHTML() {
   const c = inv.customer || {}, st = T.invStatus(inv), paid = T.invPaid(inv), bal = T.invBalance(inv);
   const quote = inv.quoteId && T.quote(inv.quoteId);
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
-<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
-<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:#c63b22">INVOICE</div><div>${esc(inv.number)}</div></td></tr></table>
+<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top">${UI.docBrand().logo}<div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:${UI.docBrand().accent}">INVOICE</div><div>${esc(inv.number)}</div></td></tr></table>
 <div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Invoice to</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></div>
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(inv.sent || inv.created))}</span><br><span style="white-space:nowrap">Payment due: <b>${esc(T.day(inv.due))}</b></span>${inv.site ? '<br>Site: ' + esc(inv.site) : ''}</div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(inv.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(inv.label)}${quote ? ' · quote ' + esc(quote.number) : ''}</div>
@@ -129,11 +129,11 @@ function reminderText(tone) {
 function drawRemind(st) {
   const show = inv.sent && st !== 'Paid';
   $('remind').innerHTML = show ? `<h2>${st === 'Overdue' ? 'Chase this payment' : 'Reminder'}</h2><div class="card"><p class="muted" style="margin-bottom:10px">${st === 'Overdue' ? `${T.daysLate(inv)} ${T.daysLate(inv) === 1 ? 'day' : 'days'} overdue. Pick a tone, check the message, then send it yourself.` : 'Not due yet. You can send a reminder before the due date.'}</p>
-<div class="row">${st === 'Overdue' ? '<button class="btn small" data-tone="friendly">Friendly</button><button class="btn small" data-tone="firm">Firm</button><button class="btn small" data-tone="final">Final reminder</button>' : '<button class="btn small" data-tone="friendly">Write a reminder</button>'}</div></div>` : '';
+${T.chaseLast(inv) ? `<p class="muted" style="margin:0 0 10px">Last chased ${T.day(T.chaseLast(inv).at)} (${T.toneName(T.chaseLast(inv).tone).toLowerCase()}).</p>` : ''}<div class="row">${st === 'Overdue' ? '<button class="btn small" data-tone="friendly">Friendly</button><button class="btn small" data-tone="firm">Firm</button><button class="btn small" data-tone="final">Final reminder</button>' : '<button class="btn small" data-tone="friendly">Write a reminder</button>'}</div></div>` : '';
 }
-$('remind').addEventListener('click', e => {
-  const b = e.target.closest('[data-tone]'); if (!b) return;
-  const text = reminderText(b.dataset.tone), c = inv.customer;
+const logChase = tone => { T.chaseLog(inv, tone); drawRemind(T.invStatus(inv)); };
+function openReminder(tone) {
+  const text = reminderText(tone), c = inv.customer;
   const d = UI.sheet(`<h3>Reminder</h3><label class="f">Message<textarea id="rt" style="min-height:190px">${esc(text)}</textarea></label>
 <div class="row"><button class="btn main grow" id="rsh" type="button">${T.native ? 'Share' : 'Copy'}</button>
 ${c.phone ? '<a class="btn" id="rsms" href="#">Text</a>' : ''}${c.email ? '<a class="btn" id="rem" href="#">Email</a>' : ''}<button class="btn" id="rno" type="button">Close</button></div>
@@ -141,13 +141,15 @@ ${c.phone ? '<a class="btn" id="rsms" href="#">Text</a>' : ''}${c.email ? '<a cl
   const cur = () => d.querySelector('#rt').value;
   d.querySelector('#rno').onclick = () => d.close();
   d.querySelector('#rsh').onclick = async () => {
-    if (T.native) { try { await T.plug('Share').share({title: inv.number + ' reminder', text: cur()}); } catch (err) {} }
-    else { try { await navigator.clipboard.writeText(cur()); UI.toast('Message copied'); } catch (err) { UI.toast('Copy blocked here'); } }
+    if (T.native) { try { await T.plug('Share').share({title: inv.number + ' reminder', text: cur()}); logChase(tone); } catch (err) {} }
+    else { try { await navigator.clipboard.writeText(cur()); logChase(tone); UI.toast('Message copied'); } catch (err) { UI.toast('Copy blocked here'); } }
   };
   const sms = d.querySelector('#rsms'), em = d.querySelector('#rem');
-  if (sms) sms.addEventListener('click', ev => { ev.preventDefault(); location.href = 'sms:' + c.phone.replace(/\s+/g, '') + '?&body=' + encodeURIComponent(cur()); });
-  if (em) em.addEventListener('click', ev => { ev.preventDefault(); location.href = 'mailto:' + c.email + '?subject=' + encodeURIComponent('Invoice ' + inv.number) + '&body=' + encodeURIComponent(cur()); });
-});
+  if (sms) sms.addEventListener('click', ev => { ev.preventDefault(); logChase(tone); location.href = 'sms:' + c.phone.replace(/\s+/g, '') + '?&body=' + encodeURIComponent(cur()); });
+  if (em) em.addEventListener('click', ev => { ev.preventDefault(); logChase(tone); location.href = 'mailto:' + c.email + '?subject=' + encodeURIComponent('Invoice ' + inv.number) + '&body=' + encodeURIComponent(cur()); });
+}
+$('remind').addEventListener('click', e => { const b = e.target.closest('[data-tone]'); if (b) openReminder(b.dataset.tone); });
+if (T.qs('chase') && inv.sent && T.invStatus(inv) !== 'Paid') { if (T.isPro()) openReminder(T.chaseTone(inv) === 'soon' ? 'friendly' : T.chaseTone(inv)); else TTUI.proSheet('Chase list', 'The chase list picks the right reminder for each late invoice and remembers when you last chased.'); }
 
 /* editing */
 function drawEdit() {

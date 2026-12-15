@@ -14,6 +14,7 @@
 <main>
 <div class="stats"><div class="stat"><b id="sOwed">£0</b><span id="sOwedL">Owed to you</span></div><div class="stat"><b id="sLate">£0</b><span id="sLateL">Overdue</span></div>
 <div class="stat"><b id="sOut">£0</b><span id="sOutL">Quotes out</span></div><div class="stat"><b id="sAcc">£0</b><span id="sAccL">Accepted</span></div></div>
+<div id="chase"></div>
 <a class="card link row" href="customers.html"><span class="grow"><b>Customers</b><br><span class="muted" id="cc"></span></span>›</a>
 <h2>Invoices</h2>
 <div id="ilist"></div>
@@ -21,7 +22,8 @@
 <h2>Quotes</h2>
 <div id="list"></div>
 <div class="empty" id="empty" hidden><div class="art small" data-art="empty-quotes"></div><p>No quotes yet. Plan a wall in a job, then tap <b>Create quote</b>.</p></div>
-<p class="muted">Expenses and profit per job are the next things we're building.</p>
+<h2>Profit</h2>
+<div id="profit"></div>
 </main></div>
 <script src="art.js"></script>
 <script src="app.js"></script>
@@ -45,6 +47,21 @@ $('cc').textContent = d.customers.length === 1 ? '1 customer' : d.customers.leng
 $('empty').hidden = d.quotes.length > 0;
 $('list').innerHTML = d.quotes.map(q => { const late = ['Draft', 'Sent'].includes(q.status) && Date.now() > q.expires;
   return `<a class="card link" href="quote.html?id=${encodeURIComponent(q.id)}"><div class="row between"><b>${esc(q.number)} · ${esc(q.customer.name || q.title)}</b><span class="pill ${q.status === 'Accepted' ? 'ok' : q.status === 'Declined' || late ? 'grey' : ''}">${late ? 'Expired' : esc(q.status)}</span></div><div class="muted">${T.gbp(q.total)} · ${esc(q.title)} · ${T.short(q.created)}</div></a>`; }).join('');
+
+/* chase list and profit (Pro) */
+const UIx = TTUI, ch = T.chaseList(), chSum = ch.reduce((t, i) => t + T.invBalance(i), 0), ago = t => { const n = Math.floor((Date.now() - t) / 864e5); return n < 1 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
+if (!ch.length) $('chase').innerHTML = T.isPro() ? '<div class="card"><div class="row between"><b>Chase list</b><span class="pill ok">All clear</span></div><p class="muted" style="margin:6px 0 0">No invoices are late or due in the next three days.</p></div>' : '';
+else if (!T.isPro()) $('chase').innerHTML = UIx.lockCard('Chase list', `${n(ch, 'invoice')} late or due soon, ${T.gbp(chSum)} in all. Pro puts them in order with the right message ready to send.`);
+else $('chase').innerHTML = `<div class="card"><div class="row between"><b>Chase list</b><span class="pill">${ch.length} · ${T.gbp(chSum)}</span></div>` + ch.map(i => { const t = T.chaseTone(i), l = T.chaseLast(i);
+  return `<a class="prow2" href="invoice.html?id=${encodeURIComponent(i.id)}&chase=1" style="text-decoration:none;color:inherit;align-items:center"><span><b>${esc(i.customer.name || i.title)}</b> · ${esc(i.number)}<br><small class="muted">${t === 'soon' ? 'Due ' + T.short(i.due) : T.daysLate(i) + (T.daysLate(i) === 1 ? ' day' : ' days') + ' late'} · next: ${T.toneName(t).toLowerCase()}${l ? ' · last chased ' + ago(l.at) : ''}</small></span><b>${T.gbp(T.invBalance(i))} ›</b></a>`; }).join('') + '</div>';
+if (!T.isPro()) $('profit').innerHTML = UIx.lockCard('Profit', 'See what every job earned after your costs, and your margin across the business.');
+else {
+  const rows = d.jobs.map(j => ({j, m: T.jobMoney(j)})).filter(r => r.m.base > 0 || r.m.costs > 0).sort((a, b) => b.j.updated - a.j.updated), costed = rows.filter(r => r.m.costs > 0);
+  const tb = costed.reduce((t, r) => t + r.m.base, 0), tc = costed.reduce((t, r) => t + r.m.costs, 0), tp = Math.round((tb - tc) * 100) / 100;
+  $('profit').innerHTML = rows.length ? (costed.length ? `<div class="card"><div class="prow2"><span>Billed or quoted, before VAT</span><b>${T.gbp(tb)}</b></div><div class="prow2"><span>Costs entered</span><b>${T.gbp(tc)}</b></div><div class="prow2 t"><span>Profit${tb > 0 ? ' · ' + Math.round(tp / tb * 1000) / 10 + '%' : ''}</span><b class="${tp < 0 ? 'bad' : 'good'}">${T.gbp(tp)}</b></div><p class="muted" style="margin:8px 0 0;font-size:13px">Counts the ${n(costed, 'job')} where you have entered costs.</p></div>` : '')
+    + rows.map(r => `<a class="card link" href="job.html?id=${encodeURIComponent(r.j.id)}"><div class="row between"><b>${esc(T.jobTitle(r.j))}</b><b class="${r.m.profit < 0 ? 'bad' : ''}">${r.m.costs > 0 ? T.gbp(r.m.profit) : 'No costs yet'}</b></div><div class="muted">${r.m.base > 0 ? (r.m.basis === 'invoiced' ? 'Invoiced ' : 'Quoted ') + T.gbp(r.m.base) : 'Nothing quoted'}${r.m.costs > 0 ? ' · costs ' + T.gbp(r.m.costs) : ''}${r.m.margin != null ? ' · ' + r.m.margin + '%' : ''}</div></a>`).join('')
+    : '<div class="empty"><p style="margin:0">Add costs to a job and its profit shows here. Open a job and use the Profit card.</p></div>';
+}
 
 </script>
 </body>

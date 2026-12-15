@@ -40,8 +40,8 @@ function docHTML() {
   const c = x.customer || {};
   const sign = UI.signHTML({state: x.status === 'Approved' ? 'approved' : x.status === 'Declined' ? 'declined' : '', by: x.signedBy, at: x.decided, via: x.via, sig: x.sig}, 'APPROVED', 'approve this extra work');
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
-<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top"><div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
-<td style="vertical-align:top;text-align:right"><div style="font-size:1.3em;font-weight:700;color:#c63b22">EXTRA WORK</div><div>${esc(x.no)}</div></td></tr></table>
+<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top">${UI.docBrand().logo}<div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
+<td style="vertical-align:top;text-align:right"><div style="font-size:1.3em;font-weight:700;color:${UI.docBrand().accent}">EXTRA WORK</div><div>${esc(x.no)}</div></td></tr></table>
 <div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Prepared for</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></div>
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(x.created))}</span>${x.site ? '<br>Site: ' + esc(x.site) : ''}</div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(x.title)}</div><div style="color:#6b6257;margin-bottom:10px">Work that was not in the original quote</div>

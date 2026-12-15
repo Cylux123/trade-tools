@@ -117,3 +117,12 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 ### Home shortcuts and tidier Tools
 - Home "Tap to start": New job, Calculators (opens Tools), Spirit level, AR tape, My prices. Stud wall planner and cutting list moved into Tools under Building and carpentry.
 - On Tools, each sub-heading in Building and carpentry is its own closed category (Framing and cutting, Stairs and roofs, Finishing and boarding, Outdoor and masonry), with a count. Open state is remembered for the session.
+
+## Plans: Free and Pro (15 Dec 2026)
+- Owner decisions: Pro £12.99 a month or £119 a year (saves £36.88), 14-day trial, free tier not restricted. Pro adds new features only.
+- Pro features: profit per job (costs on jobs, business totals before VAT), chase list (late and due-soon invoices, tone by days late, last-chased log), price-list CSV import, logo and colour on quotes/invoices/extra work/receipts, backup with photos. Single reminders stay free.
+- `app/src/pro.html`, `T.plan/isPro/startTrial`, `UI.proSheet/lockCard/docBrand` in app.js. Plan is stored on the phone and is not restored from backups.
+- Tests: `e2e_pro.py` (49 checks, desktop Chromium only).
+- **Before App Store submission:** the 14-day trial here is a LOCAL PREVIEW and can be reset by clearing data. Real subscriptions need StoreKit (e.g. RevenueCat Capacitor plugin) providing `window.TTStore {buy, restore}`; the preview trial switches itself off when that exists. Owner must enrol in the Apple Developer Program and create the subscription products. Also needed: privacy policy page, terms link on the Pro screen.
+- Risk: backup with photos is one large text file; sharing it from the iPhone app via the text Share sheet is untested and may fail with many photos (needs a Filesystem plugin).
+- Risk: profit only counts costs the user enters; totals use only jobs with costs entered.

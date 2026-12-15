@@ -14,7 +14,8 @@
 <div class="shell">
 <header class="app"><h1>Profile</h1><p>Your business details appear on every quote and invoice.</p></header>
 <main>
-<h2 style="margin-top:4px">Account</h2>
+<div id="planCard"></div>
+<h2>Account</h2>
 <div class="card" id="acct"></div>
 <h2>Business details</h2>
 <div class="card">
@@ -31,14 +32,17 @@
 </div>
 <a class="card link row" href="prices.html"><span class="grow"><b>My prices</b><br><span class="muted">Materials and rates you use, to add to quotes in a tap</span></span>›</a>
 <a class="card link row" href="guide.html"><span class="grow"><b>How it works</b><br><span class="muted">The five steps, with pictures</span></span>›</a>
+<h2>Your documents</h2>
+<div class="card" id="brand"></div>
 <h2>Look</h2>
 <div id="looks"></div>
 <h2>Font</h2>
 <div id="fonts"></div>
 <h2>Your data</h2>
 <div class="card">
-<p class="muted">Everything is stored on this device. Save a backup file now and then, especially before changing phone. Backups hold your jobs, quotes and invoices but not photos yet.</p>
+<p class="muted">Everything is stored on this device. Save a backup file now and then, especially before changing phone. The standard backup holds your jobs, quotes and invoices. Pro can also include every job photo.</p>
 <div class="row"><button class="btn main" id="exp" type="button">Back up my data</button><button class="btn" id="imp" type="button">Restore a backup</button></div>
+<div class="row" style="margin-top:8px"><button class="btn" id="expf" type="button">Back up with photos <span class="pill pro" style="margin-left:6px">Pro</span></button></div>
 <input id="file" type="file" accept="application/json,.json" hidden>
 <p class="muted" style="margin-top:12px" id="count"></p>
 </div>
@@ -79,13 +83,55 @@ $('exp').onclick = async () => {
   if (T.native) { try { await T.plug('Share').share({title: name, text}); } catch (e) {} return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click();
 };
+/* plan, branding and photo backup */
+function drawPlan() {
+  const pl = T.plan(), pro = T.isPro();
+  $('planCard').innerHTML = pro ? `<a class="card link row" href="pro.html?from=profile.html"><span class="grow"><b>Trade Tools Pro</b> <span class="pill pro">On</span><br><span class="muted">${pl.src === 'trial' ? 'Free trial until ' + T.day(pl.until) : 'Active'}</span></span>›</a>`
+    : `<a class="card link row" href="pro.html?from=profile.html"><span class="grow"><b>Trade Tools Pro</b><br><span class="muted">Profit per job, chase list, your logo on documents. From £${T.PLAN.year}/year.</span></span>›</a>`;
+}
+function drawBrand() {
+  if (!T.isPro()) { $('brand').innerHTML = '<p class="muted" style="margin:0 0 10px">Put your logo and your colour on quotes, invoices, extra work and receipts.</p><a class="btn" href="pro.html?from=profile.html">See what Pro adds</a>'; return; }
+  const hasLogo = /^data:image\//.test(p.logo || ''), cols = ['#c63b22', '#1F7A4D', '#1f5fae', '#141413', '#7a3fb0', '#d9822b'];
+  $('brand').innerHTML = `<div class="row" style="align-items:center;margin-bottom:10px">${hasLogo ? `<img src="${p.logo}" alt="Your logo" style="max-height:48px;max-width:150px">` : '<span class="muted">No logo yet</span>'}<span class="grow"></span><button class="btn small" id="logoBtn" type="button">${hasLogo ? 'Change logo' : 'Add your logo'}</button>${hasLogo ? '<button class="btn small" id="logoRm" type="button">Remove</button>' : ''}</div>
+<input id="logoFile" type="file" accept="image/png,image/jpeg" hidden>
+<b style="display:block;margin-bottom:6px">Document colour</b><div class="chips" id="accs">${cols.map(c => `<button class="chip" type="button" data-c="${c}" aria-pressed="${(p.accent || '#c63b22').toLowerCase() === c.toLowerCase()}" aria-label="Colour ${c}"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c};vertical-align:-4px"></span></button>`).join('')}</div>`;
+}
+$('brand').addEventListener('click', e => {
+  if (e.target.id === 'logoBtn') $('logoFile').click();
+  if (e.target.id === 'logoRm') { delete p.logo; T.save(); drawBrand(); }
+  const c = e.target.closest('[data-c]'); if (c) { p.accent = c.dataset.c; T.save(); drawBrand(); UI.toast('Colour saved'); }
+});
+$('brand').addEventListener('change', e => {
+  if (e.target.id !== 'logoFile') return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 360 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+    p.logo = cv.toDataURL('image/png'); T.save(); drawBrand(); UI.toast('Logo saved');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('That file is not a picture this phone can read.'); };
+  img.src = url;
+});
+$('expf').onclick = async () => {
+  if (!T.isPro()) { UI.proSheet('Backup with photos', 'Save one file with your jobs and every job photo, so a new phone gets everything back.'); return; }
+  UI.toast('Making the backup...');
+  try {
+    const text = await T.exportFull(), name = 'trade-tools-backup-with-photos-' + new Date().toISOString().slice(0, 10) + '.json';
+    if (T.native) { await T.plug('Share').share({title: name, text}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'})); a.download = name; a.click();
+  } catch (err) { alert('The backup could not be made. ' + (err && err.message || '')); }
+};
+drawPlan(); drawBrand();
+
 $('imp').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const t = await f.text(); JSON.parse(t);
     if (!confirm('Replace everything on this device with the backup? This can\'t be undone.')) return;
-    T.importText(t); UI.toast('Backup restored'); setTimeout(() => location.reload(), 600);
+    const ph = T.importText(t); if (ph && ph.length) { UI.toast('Restoring photos...'); await T.importPhotos(ph); } UI.toast('Backup restored'); setTimeout(() => location.reload(), 600);
   } catch (err) { alert(err.message || 'That file could not be read.'); }
 };
 $('wipe').onclick = () => { if (confirm('Erase all jobs, customers, quotes, invoices and business details from this device? This can\'t be undone.') && confirm('Are you sure? Back up first if you might need this again.')) { T.eraseAll(); location.reload(); } };

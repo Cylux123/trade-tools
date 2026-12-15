@@ -13,6 +13,7 @@
 #list.card,#klist.card{padding-top:10px;padding-bottom:4px}
 #list .prow:last-child,#klist .prow:last-child{border-bottom:0}
 .adj .chips{padding-bottom:0}
+.pbar #imp{grid-column:1/-1}
 .pbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}
 .pbar .btn{gap:8px}
 .kpart{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
@@ -35,7 +36,7 @@
 <div class="chips" id="cats"></div>
 <div class="chips sub" id="subs"></div>
 <div class="card" id="list"></div>
-<div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button><button class="btn" id="more" type="button">Add more materials</button></div>
+<div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button><button class="btn" id="more" type="button">Add more materials</button><button class="btn" id="imp" type="button">Import a price list <span class="pill pro" style="margin-left:6px">Pro</span></button><input id="impf" type="file" accept=".csv,.txt,text/csv,text/plain" hidden></div>
 <p class="muted" style="font-size:13px" id="src"></p>
 </section>
 
@@ -112,6 +113,64 @@ $('adj').addEventListener('click', e => {
 $('add').onclick = () => editItem(null);
 $('std').onclick = () => { const n = T.priceAddStarter(); drawList(); drawKits(); UI.toast(n ? `Added ${n} items. Change any that are different for you.` : 'You already have the standard list.'); };
 $('more').onclick = () => moreSheet();
+
+/* import a merchant price list (CSV) - Pro */
+function parseCsv(text) {
+  const first = (text.split(/\r?\n/)[0] || ''), delim = [',', ';', '\t'].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let k = 0; k < text.length; k++) {
+    const ch = text[k];
+    if (q) { if (ch === '"') { if (text[k + 1] === '"') { cur += '"'; k++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === delim) { row.push(cur); cur = ''; }
+    else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; } else if (ch !== '\r') cur += ch;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+const pnum = v => { v = String(v || '').trim(); const n = parseFloat(/^£?\d+,\d{1,2}$/.test(v) ? v.replace(/[£]/g, '').replace(',', '.') : v.replace(/[£,\s]/g, '')); return isFinite(n) ? n : NaN; };
+const IMPUNITS = [[/^(m2|m²|sqm|sq\.?\s?m)$/i, 'm²'], [/^(m|lm|mtr|mtrs|metre|metres|meter)$/i, 'm'], [/^(ea|each|no|nr|item|unit|pc|pcs)$/i, 'each'], [/^(sheet|sht|board)$/i, 'sheet'], [/^(box|bx|pack|pk)$/i, 'box'], [/^(tube|tb)$/i, 'tube']];
+const punitOf = u => { u = String(u || '').trim(); const h = IMPUNITS.find(([re]) => re.test(u)); return h ? h[1] : u.toLowerCase().slice(0, 12); };
+function readPriceFile(text) {
+  const rows = parseCsv(text); if (rows.length < 2) return null;
+  const hd = rows[0].map(c => c.trim()), has = re => hd.findIndex(c => re.test(c));
+  let ni = has(/name|desc|item|product|material|article/i), pi = has(/price|cost|trade|net|each|rate/i), ui = has(/unit|uom|per$|^per\b/i), ci = has(/cat|group|dept|type/i), body = rows.slice(1);
+  if (ni < 0 || pi < 0 || ni === pi) {
+    if (!isNaN(pnum(rows[0][rows[0].length - 1]))) { body = rows; ni = 0; pi = rows[0].length - 1; ui = -1; ci = -1; } else return null;
+  }
+  const inc = /inc/i.test(hd[pi] || '') && !/ex/i.test(hd[pi] || '');
+  const items = []; let skipped = 0;
+  body.slice(0, 2000).forEach(r => {
+    const name = (r[ni] || '').trim().replace(/\s+/g, ' ').slice(0, 90), price = pnum(r[pi]);
+    if (!name || !(price > 0) || price > 100000) { skipped++; return; }
+    items.push({name, price, unit: ui >= 0 ? punitOf(r[ui]) : 'each'});
+  });
+  return items.length ? {items, skipped, inc} : null;
+}
+$('imp').onclick = () => {
+  if (!T.isPro()) { UI.proSheet('Import a price list', 'Load a price list from your merchant (a CSV or a spreadsheet saved as CSV) into My prices in one go, with their names, units and prices.'); return; }
+  $('impf').click();
+};
+$('impf').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let res; try { res = readPriceFile(await f.text()); } catch (err) { res = null; }
+  if (!res) { alert('That file could not be read. Save the price list as a CSV with a column for the item name and a column for the price, then try again.'); return; }
+  const rate = 1.2, show = res.items.slice(0, 5);
+  const d = UI.sheet(`<h3>Import ${res.items.length} item${res.items.length === 1 ? '' : 's'}</h3>
+<p class="muted" style="margin-top:-6px">${res.skipped ? res.skipped + ' row' + (res.skipped === 1 ? '' : 's') + ' skipped (no name or price). ' : ''}Items with the same name and unit are updated. Nothing is deleted.</p>
+<div class="card" style="margin:0 0 10px">${show.map(x => `<div class="prow2"><span>${esc(x.name)}<br><small class="muted">${esc(x.unit)}</small></span><b>${money(x.price)}</b></div>`).join('')}${res.items.length > 5 ? `<p class="muted" style="margin:6px 0 0">and ${res.items.length - 5} more</p>` : ''}</div>
+<label class="f">The prices in this file<select id="ivat"><option value="ex"${res.inc ? '' : ' selected'}>do not include VAT</option><option value="inc"${res.inc ? ' selected' : ''}>include VAT (take off 20%)</option></select></label>
+<div class="row"><button class="btn main grow" id="iok" type="button">Import</button><button class="btn" id="ino" type="button">Cancel</button></div>`);
+  d.querySelector('#ino').onclick = () => d.close();
+  d.querySelector('#iok').onclick = () => {
+    const inc = d.querySelector('#ivat').value === 'inc', b = T.book(), src = 'Imported ' + T.day(Date.now()) + ' from ' + f.name.slice(0, 30); let added = 0, updated = 0;
+    res.items.forEach(x => {
+      const price = T.p4(inc ? x.price / rate : x.price), hit = b.find(v => v.kind === 'mat' && v.name.toLowerCase() === x.name.toLowerCase() && (v.unit || '') === x.unit);
+      if (hit) { hit.price = price; hit.src = src; updated++; }
+      else { b.push({id: T.uid(), key: '', kind: 'mat', cat: T.guessCat(x.name), sub: '', name: x.name, unit: x.unit, price, src}); added++; }
+    });
+    T.save(); d.close(); drawList(); drawKits(); UI.toast(`Imported: ${added} added, ${updated} updated`);
+  };
+};
 
 /* browse the rest of the standard materials and add the ones you use */
 function moreSheet() {

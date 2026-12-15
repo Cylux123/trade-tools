@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trade Tools Pro</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+<style>
+.hero h2{font-size:26px;line-height:1.1;margin:0 0 6px}
+.hero p{margin:0;color:var(--soft)}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.plans button{position:relative;text-align:left;padding:14px;border:2px solid var(--rule);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;min-height:92px}
+.plans button[aria-pressed=true]{border-color:var(--fillbd, var(--red));box-shadow:0 0 0 2px var(--fill)}
+.plans b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.plans span{display:block;font-size:13.5px;color:var(--soft)}
+.plans em{position:absolute;top:-10px;right:10px;font-style:normal;font-size:11.5px;font-weight:700;background:var(--fill);color:var(--on);padding:2px 8px;border-radius:99px}
+.feat{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}.feat:last-child{border-bottom:0}
+.feat .n{flex:none;width:30px;height:30px;border-radius:9px;background:var(--tint);display:grid;place-items:center;font-weight:700;color:var(--red)}
+.feat b{display:block}.feat span{color:var(--soft);font-size:14.5px}
+.free li{margin:3px 0}
+.fine{font-size:12.5px;color:var(--soft);margin:10px 2px}
+</style>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" id="back" href="profile.html">‹ Profile</a><h1>Trade Tools Pro</h1><p>Know what each job really earned, and get what you're owed.</p></header>
+<main>
+<div class="card" id="state" hidden></div>
+<div class="card hero"><h2>Find the money you're missing.</h2><p>Pro adds the tools that find the money: profit on every job, a ready-to-send chase list for late payers, and documents that look like your business.</p></div>
+
+<div class="plans" id="plans" role="radiogroup" aria-label="Plan">
+<button type="button" data-p="year" role="radio" aria-pressed="true"><em id="save"></em><b>£119</b><span>a year<br><small id="perm"></small></span></button>
+<button type="button" data-p="month" role="radio" aria-pressed="false"><b>£12.99</b><span>a month<br><small>Cancel any time</small></span></button>
+</div>
+<div class="row" style="margin:12px 0 4px"><button class="btn main grow" id="go" type="button"></button></div>
+<p class="muted" id="note" style="margin:6px 2px"></p>
+
+<h2>What Pro adds</h2>
+<div class="card">
+<div class="feat"><div class="n">1</div><div><b>Profit on every job</b><span>Add what you spent on materials, labour and extras. See profit and margin per job, and across the business, before VAT.</span></div></div>
+<div class="feat"><div class="n">2</div><div><b>Chase list</b><span>Every invoice that is late or about to be, worst first, with the right message ready: friendly, then firm, then final. It remembers when you last chased.</span></div></div>
+<div class="feat"><div class="n">3</div><div><b>Import your merchant's price list</b><span>Load a CSV or spreadsheet export into My prices in one go instead of typing items in.</span></div></div>
+<div class="feat"><div class="n">4</div><div><b>Your logo and colour on documents</b><span>Quotes, invoices, extra work and receipts carry your logo and your colour.</span></div></div>
+<div class="feat"><div class="n">5</div><div><b>Backup with photos</b><span>One file with your jobs <i>and</i> every job photo, so a new phone gets everything back.</span></div></div>
+</div>
+
+<h2>Free, always</h2>
+<div class="card free"><ul style="margin:0;padding-left:20px">
+<li>All the calculators, spirit level, AR tape and photo measure</li>
+<li>Jobs, customers, quotes, invoices and stage payments</li>
+<li>Signing quotes and extra work on your phone</li>
+<li>Job photos, My prices and single payment reminders</li>
+<li>Your data stays on your phone</li></ul></div>
+
+<p class="fine" id="fine"></p>
+<div class="row"><button class="btn" id="restore" type="button">Restore purchases</button><button class="btn" id="end" type="button" hidden>Go back to Free (preview)</button></div>
+<p class="fine">If Pro ends, nothing is deleted. Your jobs, costs and photos stay on your phone; the Pro features just lock until you subscribe again.</p>
+</main></div>
+<script src="app.js"></script>
+<script>
+const T = TT, UI = TTUI, $ = id => document.getElementById(id);
+const from = T.qs('from');
+if (from && /^[a-z-]+\.html$/.test(from)) { $('back').href = from; $('back').textContent = '‹ Back'; }
+let period = 'year';
+const live = !!window.TTStore;
+function draw() {
+  const p = T.plan(), pro = T.isPro();
+  $('save').textContent = 'Save £' + T.yearSaving().toFixed(2);
+  $('perm').textContent = 'about £' + (T.PLAN.year / 12).toFixed(2) + ' a month';
+  document.querySelectorAll('#plans button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === period));
+  const st = $('state');
+  st.hidden = !pro;
+  if (pro) st.innerHTML = `<b>You have Pro</b><p class="muted" style="margin:4px 0 0">${p.src === 'trial' ? 'Free trial until ' + T.day(p.until) + '.' : 'Active' + (p.until ? ' until ' + T.day(p.until) : '') + '.'}</p>`;
+  $('go').textContent = pro ? 'Open my profit and chase list' : !p.trialUsed && !live ? `Start ${T.PLAN.trialDays}-day free trial` : live ? 'Subscribe' : 'Subscribe';
+  $('go').disabled = !pro && !live && p.trialUsed;
+  $('note').textContent = pro ? '' : !live ? (p.trialUsed ? 'Your preview trial has ended. Subscriptions go live with the App Store version.' : `Preview: this trial runs on this device only. Real subscriptions start with the App Store version. Then it is £${period === 'year' ? '119 a year' : '12.99 a month'} after ${T.PLAN.trialDays} days, cancel any time.`) : '';
+  $('fine').textContent = 'Prices include VAT. Payment is taken from your Apple ID when you confirm. The subscription renews automatically unless you turn it off at least 24 hours before the end of the period, in Settings > Apple ID > Subscriptions.';
+  $('end').hidden = !(pro && !live);
+}
+$('plans').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { period = b.dataset.p; draw(); } });
+$('go').onclick = async () => {
+  if (T.isPro()) { location.href = 'business.html'; return; }
+  if (live) { try { await window.TTStore.buy(period); draw(); } catch (e) { UI.toast('The purchase did not go through.'); } return; }
+  if (T.startTrial(period)) { UI.toast('Pro is on. Enjoy.'); draw(); }
+};
+$('restore').onclick = async () => {
+  if (live) { try { await window.TTStore.restore(); UI.toast(T.isPro() ? 'Pro restored' : 'No purchase found'); draw(); } catch (e) { UI.toast('Could not restore.'); } }
+  else UI.toast('Nothing to restore in the preview.');
+};
+$('end').onclick = () => { T.endPlan(); draw(); UI.toast('Back on Free'); };
+draw();
+</script>
+</body>
+</html>
