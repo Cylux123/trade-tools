@@ -47,6 +47,9 @@
 <h2>Cutting list</h2>
 <div class="card" id="cutCard"></div>
 
+<h2>Calculations</h2>
+<div class="card" id="calcCard"></div>
+
 <h2>Quotes</h2>
 <div id="quotes"></div>
 
@@ -62,6 +65,7 @@
 
 <div class="row" style="margin:18px 0 8px"><button class="btn" id="dup" type="button">Duplicate job</button><button class="btn danger" id="del" type="button">Delete job</button></div>
 </main></div>
+<script src="calcs.js"></script>
 <script src="app.js"></script>
 <script>
 
@@ -215,6 +219,14 @@ function drawCut() {
   : `<p class="muted">Work out the fewest lengths of timber to buy${job && job.planSummary ? ', starting from your stud wall' : ''}.</p><a class="btn" href="cutlist.html" data-tool>Open cutting list</a>`;
 }
 
+/* other calculations saved into this job */
+function drawCalcs() {
+  const c = (job && job.calcs) || {}, ids = Object.keys(c).filter(k => TTCALCS.byId(k));
+  const saved = ids.map(k => { const x = c[k]; return `<a class="row between" data-tool href="calc.html?c=${k}" style="padding:8px 0;color:inherit;text-decoration:none"><span><b>${esc(x.name)}</b><br><span class="muted">${esc((x.head || []).map(h => h[0]).join(', '))}${x.cost ? ' · ' + T.gbp(x.cost) : ''}</span></span>›</a>`; }).join('');
+  const more = TTCALCS.list.filter(d => !ids.includes(d.id)).map(d => `<a class="btn small" data-tool href="calc.html?c=${d.id}">${esc(d.name)}</a>`).join('');
+  $('calcCard').innerHTML = (saved || '<p class="muted">Stairs, skirting, boarding, decking, concrete, bricks and roof. Saved here as you work.</p>') + `<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">${more}</div>`;
+}
+
 /* quotes */
 function drawQuotes() {
   const qs = job ? T.data().quotes.filter(q => q.jobId === job.id) : [];
@@ -250,7 +262,7 @@ $('del').addEventListener('click', () => {
   if (!job) { location.href = 'jobs.html'; return; }
   if (confirm(`Delete “${T.jobTitle(job)}” with its quotes, invoices and photos? This can't be undone.`)) { T.removeJob(job.id); location.href = 'jobs.html'; }
 });
-function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawQuotes(); drawInvoices(); drawExtras(); }
+function all() { fillForm(); drawTags(); drawPhotos(); drawM(); drawPlan(); drawCut(); drawCalcs(); drawQuotes(); drawInvoices(); drawExtras(); }
 all();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && job) { job = T.job(job.id); all(); } });
 

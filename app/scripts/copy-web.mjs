@@ -34,11 +34,11 @@ for (const p of ['stud-wall-planner.html', 'site-tools.html']) {
 }
 const shell = html => html.replace('</head>', '<link rel="stylesheet" href="app.css">\n</head>');
 // App screens that are written for the app are copied as they are.
-for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'invoice', 'cutlist', 'guide', 'welcome', 'extra', 'receipt', 'prices', 'setup']) {
+for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'invoice', 'cutlist', 'calc', 'guide', 'welcome', 'extra', 'receipt', 'prices', 'setup']) {
   const src = f === 'index' ? 'home.html' : f + '.html';
   let html = readFileSync(join(app, 'src', src), 'utf8');
   if (f === 'index') html = shell(html);
   writeFileSync(join(www, f + '.html'), html);
 }
-for (const f of ['app.js', 'app.css', 'store.js', 'art.js', 'config.js', 'auth.js']) copyFileSync(join(app, 'src', f), join(www, f));
+for (const f of ['app.js', 'app.css', 'store.js', 'art.js', 'config.js', 'auth.js', 'calcs.js']) copyFileSync(join(app, 'src', f), join(www, f));
 console.log('www built');

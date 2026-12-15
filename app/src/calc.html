@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculator · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+<style>
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.cgrid label.f.wide{grid-column:1/-1}
+label.f small{display:block;font-weight:400;color:var(--soft);font-size:13px;margin-top:2px}
+.cc{margin-bottom:12px}.cc>b{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+.cc .chips{margin-bottom:0}
+.chips input[type=radio]{width:18px;height:18px;margin:0}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:15px}
+.chk i{font-style:normal;font-weight:800;width:20px;flex:none}.chk.ok i{color:var(--ok,#2f7d4a)}.chk.no i{color:var(--red)}.chk.no span{font-weight:700}
+.wk{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}.wk:last-child{border:0}.wk b{text-align:right}
+.bl{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:15px}.bl small{display:block;color:var(--soft)}
+.bl:last-of-type{border:0}
+.others{display:flex;gap:8px;overflow-x:auto;margin:4px 0 12px;padding-bottom:4px}.others a{flex:none;white-space:nowrap;padding:8px 12px;border:1px solid var(--rule);border-radius:99px;background:var(--card);color:inherit;text-decoration:none;font-weight:600;font-size:14px}.others a[aria-current]{background:var(--ink);color:var(--bg)}
+</style>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" id="back" href="tools.html">‹ Tools</a><h1 id="ttl">Calculator</h1><p id="sub"></p></header>
+<main>
+<div id="jobbar"></div>
+<nav class="others" id="others" aria-label="Other calculators"></nav>
+<div class="card"><div class="cgrid" id="inputs"></div></div>
+<p class="msg" id="warn" role="alert" style="color:var(--red);font-weight:600"></p>
+<div id="out">
+<div class="stats" id="stats"></div>
+<div class="card" id="chkCard" hidden><b>Checks</b><div id="checks" style="margin-top:4px"></div></div>
+<div class="card"><b>The working</b><div id="rows" style="margin-top:4px"></div></div>
+<div class="card" id="buyCard"><b>To buy</b><div id="buy" style="margin-top:4px"></div><div class="row" style="margin-top:10px"><button class="btn small" id="copy" type="button">Copy list</button></div></div>
+</div>
+<p class="muted" id="note"></p>
+<p class="muted">This is an estimate. Check every measurement and quantity on site before cutting or ordering.</p>
+</main>
+</div>
+<script src="calcs.js"></script>
+<script src="app.js"></script>
+<script>
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc;
+const cid = T.qs('c') || 'stairs', def = TTCALCS.byId(cid) || TTCALCS.list[0];
+const job = T.job(T.qs('job'));
+const q = job ? '&job=' + encodeURIComponent(job.id) : '';
+document.title = def.name + ' · Trade Tools';
+$('ttl').textContent = def.name; $('sub').textContent = def.blurb;
+$('others').innerHTML = TTCALCS.list.map(c => `<a href="calc.html?c=${c.id}${q}"${c.id === def.id ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`).join('');
+if (job) {
+  $('back').href = 'job.html?id=' + encodeURIComponent(job.id); $('back').textContent = '‹ Back to job';
+  $('jobbar').innerHTML = `<div class="jobbar"><span>Saving into <b>${esc(T.jobTitle(job))}</b></span><a href="job.html?id=${encodeURIComponent(job.id)}">Open job</a></div>`;
+}
+const saved = job && job.calcs && job.calcs[def.id] && job.calcs[def.id].inputs;
+const s = Object.assign(TTCALCS.defaults(def), saved || {});
+
+$('inputs').innerHTML = def.inputs.map(i => i.chips
+  ? `<div class="cc wide" style="grid-column:1/-1"><b>${esc(i.label)}</b><div class="chips" data-chip="${i.id}">${i.chips.map(([v, l]) => `<label><input type="radio" name="${i.id}" value="${esc(v)}"${String(s[i.id]) === String(v) ? ' checked' : ''}>${esc(l)}</label>`).join('')}</div></div>`
+  : `<label class="f"${i.hint ? ' style="grid-column:1/-1"' : ''}>${esc(i.label)}${i.unit ? ' (' + esc(i.unit) + ')' : ''}<input data-num="${i.id}" type="number" inputmode="decimal" step="any" min="0" value="${esc(s[i.id])}">${i.hint ? `<small>${esc(i.hint)}</small>` : ''}</label>`).join('');
+
+function buyLines(r) {
+  let total = 0, missing = 0;
+  const lines = (r.buy || []).map(b => {
+    const it = b.key ? T.itemByKey(b.key) : null, cost = it ? T.p2(b.qty * (b.per || 1) * T.cost(it)) : null;
+    if (b.key && !it) missing++; else if (cost != null) total += cost;
+    const qty = (b.unit.startsWith('×') ? b.qty + ' ' + b.unit : b.qty.toLocaleString('en-GB') + ' ' + b.unit);
+    return {b, qty, cost, text: `${qty} ${b.name}`};
+  });
+  return {lines, total, missing};
+}
+function run() {
+  const r = def.run(s);
+  $('warn').textContent = r.warn || '';
+  $('out').hidden = !!r.warn; $('note').textContent = r.warn ? '' : (r.note || '');
+  if (r.warn) return;
+  $('stats').innerHTML = r.head.map(([a, b]) => `<div class="stat"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+  $('chkCard').hidden = !(r.checks && r.checks.length);
+  $('checks').innerHTML = (r.checks || []).map(([t, ok]) => `<div class="chk ${ok ? 'ok' : 'no'}"><i>${ok ? '✓' : '✕'}</i><span>${esc(t)}${ok ? '' : ' (outside the limit)'}</span></div>`).join('');
+  $('rows').innerHTML = r.rows.map(([a, b]) => `<div class="wk"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+  const bl = buyLines(r);
+  $('buyCard').hidden = !bl.lines.length;
+  $('buy').innerHTML = bl.lines.map(l => `<div class="bl"><span>${esc(l.qty)}<small>${esc(l.b.name)}${l.b.key && l.cost == null ? ' · not in My prices' : ''}</small></span><b>${l.cost != null ? esc(T.gbp(l.cost)) : ''}</b></div>`).join('')
+    + (bl.total ? `<div class="bl"><span><b>Estimated cost</b><small>At the prices you pay, before VAT${bl.missing ? '. Items not in My prices are left out' : ''}</small></span><b>${esc(T.gbp(bl.total))}</b></div>` : '');
+  const text = [def.name, ''].concat(r.rows.map(([a, b]) => `${a}: ${b}`), bl.lines.length ? ['', 'To buy:'].concat(bl.lines.map(l => `  ${l.text}`), bl.total ? [`Estimated cost: ${T.gbp(bl.total)} before VAT`] : []) : [], ['', 'An estimate: check on site.']).join('\n');
+  $('copy').dataset.text = text;
+  if (job) {
+    job.calcs = job.calcs || {};
+    job.calcs[def.id] = {name: def.name, at: Date.now(), inputs: JSON.parse(JSON.stringify(s)), head: r.head, text, cost: bl.total || 0};
+    T.touch(job);
+  }
+}
+$('inputs').addEventListener('input', e => { const k = e.target.dataset.num; if (k) { s[k] = e.target.value; run(); } });
+$('inputs').addEventListener('change', e => { if (e.target.type === 'radio') { s[e.target.name] = e.target.value; run(); } });
+$('copy').onclick = async () => {
+  const text = $('copy').dataset.text || '';
+  if (T.native) { try { await T.plug('Share').share({title: def.name, text}); } catch (e) {} return; }
+  try { await navigator.clipboard.writeText(text); UI.toast('List copied'); } catch (e) { UI.toast('Copy blocked here'); }
+};
+run();
+</script>
+</body>
+</html>

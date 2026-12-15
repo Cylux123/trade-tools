@@ -86,3 +86,11 @@ The standard price list grew from 27 to 124 items (116 materials) and every item
 
 ## Small starting list, browse the rest (15 Dec 2026)
 The builder said the 124-item list was too much. New users, and "Add the standard list", now get only the 27 everyday items (`T.CORE` in `app/src/app.js`). The other 97 stay in `T.STARTER` and are added from "Add more materials" on My prices: pick a category, tap an item to add it, or "Add all" for a subcategory (`T.priceAddKeys`). Added items show as added. Existing users keep whatever they already have. Prices in the browse list are examples. Real merchant prices could not be read: Travis Perkins product pages show no price until a branch or postcode is chosen, and search snippets disagree.
+
+## More calculators (builders and carpenters)
+- One screen, `app/src/calc.html?c=<id>&job=<id>`, driven by `app/src/calcs.js` (pure functions, tested without a screen). Seven calculators: stairs, skirting and architrave, plasterboard, decking, concrete and screed, bricks and blocks, roof and rafters.
+- Costs use the prices you pay from My prices (`T.cost`). Items with no price-book entry (concrete, bricks, rafters) are listed without a price.
+- With a job open, the inputs and result are saved into `job.calcs` (on the phone only) and listed on the job screen.
+- Stairs checks are the private stair limits for England in Approved Document K: rise 220 mm max, going 220 mm min, pitch 42° max, 2R+G 550 to 700 mm. Scotland differs (going 225 mm). Wales not checked. Source: designingbuildings.co.uk stair pages and gov.scot handbook; the official Approved Document K itself was not read.
+- Assumptions to confirm: about 15 screws per m² of board, 2 deck screws per board per joist, 2,400 kg per m³ for bagged concrete, brick 215 × 65 and block 440 × 215 with 10 mm joints. Joist, rafter and stair timber sizes are deliberately not worked out (structural).
+- Not covered: openings in boarding are one number, no mortar quantity, no hips or valleys on roofs. Other trades come later, one at a time. Tests: `e2e_calc.py` (42 checks, hand-worked numbers). Not tested on a real iPhone.

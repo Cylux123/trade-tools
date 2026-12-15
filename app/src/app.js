@@ -108,11 +108,11 @@
   };
   const tabs = [['index.html', 'Home', 'home'], ['tools.html', 'Tools', 'tools'], ['jobs.html', 'Jobs', 'jobs'], ['business.html', 'Business', 'business'], ['profile.html', 'Profile', 'profile']];
   const group = {
-    'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html',
+    'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html', 'calc.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
     'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html'
   };
-  const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
+  const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html', 'calc.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
   nav.className = 'tabbar'; nav.setAttribute('aria-label', 'Main');
   nav.innerHTML = tabs.map(([href, label, ic]) =>
@@ -138,7 +138,7 @@
   }
 
   /* calculators: a shortcut to my prices in the top corner */
-  if (['stud-wall-planner.html', 'cutlist.html'].includes(page)) {
+  if (['stud-wall-planner.html', 'cutlist.html', 'calc.html'].includes(page)) {
     const hd = document.querySelector('header.top, header.app');
     if (hd) {
       const a = document.createElement('a');

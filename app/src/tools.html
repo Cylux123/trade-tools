@@ -15,6 +15,8 @@
 <h2>Calculators</h2>
 <a class="card link row" href="stud-wall-planner.html"><span class="gart" data-art="plan"></span><span class="grow"><b>Stud wall planner</b><br><span class="muted">Frame drawing, cut list, merchant order, quote</span></span>›</a>
 <a class="card link row" href="cutlist.html"><span class="gart" data-art="cut"></span><span class="grow"><b>Cutting list</b><br><span class="muted">Fewest lengths of timber, offcuts you can reuse</span></span>›</a>
+<h2>Quantities</h2>
+<div id="qlist"></div>
 <h2>Measure</h2>
 <a class="card link row" href="site-tools.html#level"><span class="gart" data-art="level"></span><span class="grow"><b>Spirit level</b><br><span class="muted">Flat or on its edge</span></span>›</a>
 <a class="card link row" href="site-tools.html#ar"><span class="gart" data-art="measure"></span><span class="grow"><b>AR tape measure</b><br><span class="muted">Point the camera and tap</span></span>›</a>
@@ -22,9 +24,10 @@
 <p class="muted">Camera measurements are estimates. Always check on site before cutting or ordering.</p>
 </main></div>
 <script src="art.js"></script>
+<script src="calcs.js"></script>
 <script src="app.js"></script>
 <script>
-
+document.getElementById('qlist').innerHTML = TTCALCS.list.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="itile big">${TTUI.icon(c.icon)}</span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('');
 </script>
 </body>
 </html>
