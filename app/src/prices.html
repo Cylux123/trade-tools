@@ -14,7 +14,8 @@
 <main>
 <p class="muted" style="margin:0 0 12px">The materials and rates you use. Add one to any quote, invoice or extra work with "From my prices". These are your own prices: check them against your merchant before you rely on them.</p>
 <div class="card" id="list"></div>
-<div class="row" style="margin:6px 0 18px"><button class="btn main" id="add" type="button">＋ Add a price</button></div>
+<div class="row" style="margin:6px 0 10px;flex-wrap:wrap;gap:8px"><button class="btn main" id="add" type="button">＋ Add a price</button><button class="btn" id="std" type="button">Add the standard list</button></div>
+<p class="muted" style="margin:0 0 18px;font-size:13px">The standard list is a rough starting point for UK carpentry and building, before VAT. The prices are examples only: change each one to what you pay and charge. Anything you already have is left as it is.</p>
 </main></div>
 <script src="app.js"></script>
 <script>
@@ -31,7 +32,7 @@ function draw() {
 <input class="d" type="text" value="${esc(p.name)}" placeholder="Name, e.g. 12.5 mm plasterboard 2400 × 1200" aria-label="Name">
 <div class="g" style="grid-template-columns:1fr 1.2fr"><label>Unit<input class="u" type="text" list="units" value="${esc(p.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${p.price || ''}" placeholder="0.00"></label></div>
 <div class="foot"><select class="v" aria-label="Usual VAT rate"><option value="">VAT: as the quote</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${p.vat != null && p.vat !== '' && +p.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select><button class="btn small danger" data-rm aria-label="Remove this price" type="button">✕</button></div></div>`).join('')
-    : '<p class="muted" style="margin:0">Nothing saved yet. Add the things you buy and charge for most, or open a quote you have already priced and tap "Save lines to my prices".</p>';
+    : '<p class="muted" style="margin:0">Nothing saved yet. Tap "Add the standard list" below to start from a ready-made list, then change the prices to yours.</p>';
 }
 $('list').addEventListener('input', e => {
   const row = e.target.closest('.line'), c = e.target.classList, p = row && d.prices[+row.dataset.n]; if (!p) return;
@@ -47,6 +48,7 @@ $('list').addEventListener('click', e => {
   if (p && e.target.closest('[data-rm]') && confirm(`Remove "${p.name || 'this price'}" from my prices?`)) { d.prices.splice(+row.dataset.n, 1); T.save(); draw(); }
 });
 $('add').onclick = () => { d.prices.push({id: T.uid(), name: '', unit: '', price: 0}); T.save(); draw(); const l = $('list').querySelectorAll('.line .d'); l[l.length - 1].focus(); };
+$('std').onclick = () => { const n = T.priceAddStarter(); d.prices.sort((a, b) => a.name.localeCompare(b.name)); draw(); UI.toast(n ? `Added ${n} prices. Change them to yours.` : 'The standard list is already there.'); };
 draw();
 
 </script>

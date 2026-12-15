@@ -389,6 +389,19 @@
     T.save(); return {added, updated};
   };
 
+  /* A standard starting list for UK carpentry and building, so nobody starts from a blank page. These are rough example
+     prices before VAT, not merchant prices: every one is meant to be changed to what the builder really pays and charges. */
+  T.STARTER = [
+    ['Labour', 'Carpenter, day rate', 'days', 220], ['Labour', 'Labourer, day rate', 'days', 140], ['Labour', 'Hourly rate', 'hours', 30],
+    ['Timber', 'Timber 38 × 89 CLS', 'm', 2.1], ['Timber', 'Timber 47 × 100 C24', 'm', 3.4], ['Timber', 'Timber 47 × 150 C24 (joists)', 'm', 5.2],
+    ['Boards', 'Plasterboard 12.5 mm 2400 × 1200', 'sheets', 9.5], ['Boards', 'Moisture-resistant plasterboard 2400 × 1200', 'sheets', 13.5], ['Boards', 'Plywood 18 mm 2440 × 1220', 'sheets', 42], ['Boards', 'OSB3 18 mm 2440 × 1220', 'sheets', 28],
+    ['Fixings and finishing', 'Drywall screws, box of 1000', 'box', 9], ['Fixings and finishing', 'Nails and fixings', 'box', 12], ['Fixings and finishing', 'Multi-finish plaster, 25 kg', 'bags', 12], ['Fixings and finishing', 'Skirting board MDF 18 × 119', 'm', 3.2], ['Fixings and finishing', 'Architrave MDF', 'm', 2.5],
+    ['Doors', 'Door lining set', 'each', 38], ['Doors', 'Fit internal door (labour)', 'each', 85],
+    ['Other', 'Skip hire', 'each', 280], ['Other', 'Waste removal', 'each', 60]
+  ].map(([grp, name, unit, price]) => ({grp, name, unit, price}));
+  /* add any of the standard prices that are not already saved (matched by name and unit) */
+  T.priceAddStarter = () => T.priceSave(T.STARTER.map(r => ({d: r.name, unit: r.unit, price: r.price}))).added;
+
   /* ---------- the lines of a quote, invoice or extra-work document ---------- */
   const num = n => String(+(+n || 0).toFixed(3));
   const hasQty = i => i.qty != null && !(+i.qty === 1 && !i.unit);
