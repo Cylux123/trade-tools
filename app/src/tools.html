@@ -9,22 +9,22 @@
 <script src="store.js"></script>
 <style>
 details.trade{margin:0 0 10px}
-details.trade>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--rule);border-radius:16px;background:var(--card);font-weight:700;font-size:16px;min-height:52px}
+details.trade>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--rule);border-radius:18px;background:var(--card);min-height:64px}
 details.trade>summary::-webkit-details-marker{display:none}
-details.trade>summary .n{margin-left:auto;font-weight:600;font-size:13px;color:var(--soft)}
-details.trade>summary::after{content:"›";font-size:22px;line-height:1;color:var(--soft);transition:transform .2s}
+details.trade>summary b{display:block;font-size:17px}
+details.trade>summary small{display:block;font-weight:500;font-size:13px;color:var(--soft);margin-top:1px}
+details.trade>summary::after{content:"›";margin-left:auto;font-size:24px;line-height:1;color:var(--soft);transition:transform .2s}
 details.trade[open]>summary::after{transform:rotate(90deg)}
-details.trade[open]>summary{margin-bottom:8px}
+details.trade[open]>summary{margin-bottom:6px;background:var(--tint)}
+.tg.gart{width:72px;height:52px;flex:none}.tg.gart svg{width:100%;height:100%}
+.subh{margin:14px 4px 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:700}
 </style>
 </head>
 <body class="tt">
 <div class="shell">
 <header class="app"><h1>Tools</h1><p>Measure, calculate and cut. Save results into a job.</p></header>
 <main>
-<h2>Calculators</h2>
-<a class="card link row" href="stud-wall-planner.html"><span class="gart" data-art="plan"></span><span class="grow"><b>Stud wall planner</b><br><span class="muted">Frame drawing, cut list, merchant order, quote</span></span>›</a>
-<a class="card link row" href="cutlist.html"><span class="gart" data-art="cut"></span><span class="grow"><b>Cutting list</b><br><span class="muted">Fewest lengths of timber, offcuts you can reuse</span></span>›</a>
-<h2>Quantities by trade</h2>
+<h2>Calculators by trade</h2>
 <div id="qlist"></div>
 <h2>Measure</h2>
 <a class="card link row" href="site-tools.html#level"><span class="gart" data-art="level"></span><span class="grow"><b>Spirit level</b><br><span class="muted">Flat or on its edge</span></span>›</a>
@@ -37,7 +37,17 @@ details.trade[open]>summary{margin-bottom:8px}
 <script src="app.js"></script>
 <script>
 const openT = (() => { try { return JSON.parse(sessionStorage.getItem('tt-trades') || 'null'); } catch (e) { return null; } })() || ['Building and carpentry'];
-document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => { const l = TTCALCS.list.filter(c => c.trade === t); return `<details class="trade" data-t="${TT.esc(t)}"${openT.includes(t) ? ' open' : ''}><summary>${TT.esc(t)}<span class="n">${l.length} ${l.length === 1 ? 'calculator' : 'calculators'}</span></summary>` + l.map(c => `<a class="card link row" href="calc.html?c=${c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`).join('') + '</details>'; }).join('');
+const ICON = {'Building and carpentry': 'plan', 'Tiling': 'tiles', 'Decorating': 'paint', 'Plastering': 'skim', 'Landscaping': 'fencing'};
+const EXTRA = [
+  {trade: 'Building and carpentry', sub: 'Framing and cutting', href: 'stud-wall-planner.html', id: 'plan', name: 'Stud wall planner', blurb: 'Frame drawing, cut list, merchant order, quote'},
+  {trade: 'Building and carpentry', sub: 'Framing and cutting', href: 'cutlist.html', id: 'cut', name: 'Cutting list', blurb: 'Fewest lengths of timber, offcuts you can reuse'}
+];
+const card = c => `<a class="card link row" href="${c.href || 'calc.html?c=' + c.id}"><span class="gart" data-art="${c.id}"></span><span class="grow"><b>${TT.esc(c.name)}</b><br><span class="muted">${TT.esc(c.blurb)}</span></span>›</a>`;
+document.getElementById('qlist').innerHTML = TTCALCS.trades().map(t => {
+  const l = EXTRA.filter(c => c.trade === t).concat(TTCALCS.list.filter(c => c.trade === t)), subs = [...new Set(l.map(c => c.sub))];
+  const body = subs.map(sb => (subs.length > 1 ? `<div class="subh">${TT.esc(sb)}</div>` : '') + l.filter(c => c.sub === sb).map(card).join('')).join('');
+  return `<details class="trade" data-t="${TT.esc(t)}"${openT.includes(t) ? ' open' : ''}><summary><span class="gart tg" data-art="${ICON[t] || 'plan'}"></span><span><b>${TT.esc(t)}</b><small>${l.length} ${l.length === 1 ? 'calculator' : 'calculators'}</small></span></summary>${body}</details>`;
+}).join('');
 document.getElementById('qlist').addEventListener('toggle', () => { try { sessionStorage.setItem('tt-trades', JSON.stringify([...document.querySelectorAll('#qlist details[open]')].map(d => d.dataset.t))); } catch (e) {} }, true);
 if (window.TTArt) document.querySelectorAll('#qlist [data-art]').forEach(el => { if (TTArt[el.dataset.art]) el.innerHTML = TTArt[el.dataset.art]; });
 </script>

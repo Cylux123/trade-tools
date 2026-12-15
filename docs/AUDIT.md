@@ -110,3 +110,6 @@ The builder said the 124-item list was too much. New users, and "Add the standar
 
 ### Tools screen: trade groups
 - Quantity calculators sit in one collapsible group per trade, with a count. Building and carpentry starts open; the open groups are remembered for the session. The calculator screen shows its trade above the title and only lists calculators from the same trade in its pill row.
+
+### Tools screen: pictures and sub-groups
+- Each trade header has a drawing. Building and carpentry has sub-headings: Framing and cutting (stud wall planner, cutting list, moved in from their own section), Stairs and roofs, Finishing and boarding, Outdoor and masonry. Trades with one sub-group show no sub-heading.

@@ -326,7 +326,8 @@
       }}
   ];
 
-  list.forEach(c => { if (!c.trade) c.trade = 'Building and carpentry'; });
+  const SUBS = {"stairs": "Stairs and roofs", "roof": "Stairs and roofs", "skirting": "Finishing and boarding", "boarding": "Finishing and boarding", "decking": "Outdoor and masonry", "concrete": "Outdoor and masonry", "bricks": "Outdoor and masonry", "tiles": "Floors and walls", "paint": "Walls and ceilings", "wallpaper": "Walls and ceilings", "skim": "Walls and ceilings", "paving": "Garden", "fencing": "Garden"};
+  list.forEach(c => { if (!c.trade) c.trade = 'Building and carpentry'; c.sub = SUBS[c.id] || ''; });
   const api = {list, trades: () => [...new Set(list.map(c => c.trade))], byId: id => list.find(c => c.id === id) || null, defaults: c => Object.fromEntries(c.inputs.map(i => [i.id, i.def]))};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TTCALCS = api;
 })(typeof window !== 'undefined' ? window : globalThis);
