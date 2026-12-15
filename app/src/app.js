@@ -557,43 +557,66 @@
     const d = UI.sheet(`<h3>Add a job</h3><div id="jsb"></div>`), body = d.querySelector('#jsb');
     const pick = () => {
       const ks = T.kits();
-      body.innerHTML = `<p class="muted" style="margin:-6px 0 10px">Pick a job and say how much. The materials and labour go on the quote, priced from My prices.</p>
+      body.innerHTML = `<p class="muted" style="margin:-6px 0 10px">Pick the job. You see the price before anything goes on the quote.</p>
 <div class="kgrid">${ks.map(k => { const c = T.kitCalc(k); return `<button type="button" class="ktile" data-k="${esc(k.id)}">${UI.icon(k.icon || 'tag')}<b>${esc(k.name)}</b><span>${esc(UI.priceText(c.total))} ${esc(UI.per(k.unit))}</span></button>`; }).join('')}</div>
 <div class="row" style="margin-top:12px"><a class="btn grow" href="prices.html#jobs">Edit job prices</a><button class="btn" id="jsno" type="button">Close</button></div>`;
       body.querySelector('#jsno').onclick = () => d.close();
     };
+    /* what to ask for each job, in plain words (custom jobs fall back to "How many <unit>?") */
+    const ASK = {
+      k_wall: {q: 'How big is the wall?', dims: ['Length', 'Height'], start: [4, 2.4], hint: 'Length along the wall and height floor to ceiling. Door openings are not taken off.'},
+      k_loft: {q: 'How big is the area to board?', dims: ['Length', 'Width'], start: [4, 3], hint: 'The floor area you are boarding.'},
+      k_door: {q: 'How many doors?', hint: 'Each gets a new lining, door, hinges, latch and architrave on both sides.'},
+      k_skirt: {q: 'How many metres of skirting?', hint: 'Measure along the walls it goes on. Extra for cuts is added for you.'},
+      k_arch: {q: 'How many door sides?', hint: 'One side is two legs and a head. A door with architrave both sides is 2.'},
+      k_pipe: {q: 'How many metres of pipe?', hint: 'The length of pipe you are boxing in.'}
+    };
+    const joinAnd = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : (a[0] || '');
+    const labText = l => l.unit === 'hours' && l.qty < 1 ? Math.round(l.qty * 60) + ' min' : UI.qtyText(l);
     const amount = k => {
-      let n = (QUICK[k.unit] || [1])[k.unit === 'm²' ? 1 : 0], one = false;
+      const ask = ASK[k.key] || {}, isArea = k.unit === 'm²', dims = ask.dims || (isArea ? ['Length', 'Width'] : null);
+      const q = ask.q || (isArea ? 'How big is the area?' : `How many ${k.unit}?`), start = ask.start || [4, 3];
+      const st = {n: (QUICK[k.unit] || [1])[isArea ? 1 : 0], l: start[0], h: start[1], typed: !dims};
       const step = /^(m²|m)$/.test(k.unit) ? 0.5 : 1;
       body.innerHTML = `<button type="button" class="linkbtn" id="jback">‹ All jobs</button>
-<div class="jhead"><span class="itile big">${UI.icon(k.icon || 'tag')}</span><div><b>${esc(k.name)}</b><small>${esc(k.note || '')}</small></div></div>
-<p class="lbl">How much?</p>${UI.stepper('jn', n, {post: k.unit, step, label: 'How much'})}
-${k.unit === 'm²' ? `<div class="meas"><span>or measure it:</span><input id="jl" type="number" inputmode="decimal" step="any" placeholder="length" aria-label="Length in metres"><span>m ×</span><input id="jh" type="number" inputmode="decimal" step="any" placeholder="height" aria-label="Height or width in metres"><span>m</span></div>` : ''}
-<div class="chips">${(QUICK[k.unit] || []).map(v => `<button type="button" class="chip" data-v="${v}">${v} ${esc(k.unit)}</button>`).join('')}</div>
-<p class="lbl">On the quote</p><div class="segc" id="jmode"><button type="button" data-one="0" aria-pressed="true">Itemised</button><button type="button" data-one="1" aria-pressed="false">One line</button></div>
-<div class="jprev" id="jprev"></div>
-<button type="button" class="btn main" id="jadd" style="width:100%;margin-top:10px">Add to quote</button>`;
+<div class="jhead"><span class="itile big">${UI.icon(k.icon || 'tag')}</span><div><b>${esc(k.name)}</b></div></div>
+<p class="jq">${esc(q)}</p>${ask.hint || k.note ? `<p class="muted jhint">${esc(ask.hint || k.note)}</p>` : ''}
+<div id="jin"></div>
+<div class="jtotal" id="jtotal"></div>
+<button type="button" class="btn main" id="jadd" style="width:100%">Add to quote</button>
+<label class="swrow"><span><b>Show the customer one price</b><small>instead of every item</small></span><span class="switch"><input id="jone" type="checkbox" aria-label="Show the customer one price"><i></i></span></label>
+<details class="jdet"><summary>See what is included</summary><div id="jprev"></div></details>`;
+      const drawIn = () => {
+        const b = body.querySelector('#jin');
+        b.innerHTML = dims && !st.typed
+          ? `<div class="dimrow"><span>${esc(dims[0])}</span>${UI.stepper('jl', st.l, {post: 'm', step: 0.1, label: dims[0] + ' in metres'})}</div><div class="dimrow"><span>${esc(dims[1])}</span>${UI.stepper('jh', st.h, {post: 'm', step: 0.1, label: dims[1] + ' in metres'})}</div><p class="jarea" id="jarea"></p><button type="button" class="linkbtn" id="jtype">I already know the area</button>`
+          : `${UI.stepper('jn', st.n, {post: k.unit, step, label: q})}<div class="chips">${(QUICK[k.unit] || []).map(v => `<button type="button" class="chip" data-v="${v}">${v}</button>`).join('')}</div>${dims ? `<button type="button" class="linkbtn" id="jtype">Measure ${esc(dims[0].toLowerCase())} × ${esc(dims[1].toLowerCase())} instead</button>` : ''}`;
+      };
+      let n = 0;
       const prev = () => {
-        n = +body.querySelector('#jn').value || 0;
-        const lines = n > 0 ? T.kitLines(k, n, one) : [], tot = p2(lines.reduce((t, l) => t + T.lineAmt(l), 0)), c = T.kitCalc(k);
-        body.querySelector('#jprev').innerHTML = (lines.length ? lines.map(l => `<div class="jl"><span>${esc(l.d)}<small>${esc(UI.qtyText(l))} × ${esc(UI.priceText(l.price))}</small></span><b>${T.gbp(T.lineAmt(l))}</b></div>`).join('') + `<div class="jl tot"><span>Before VAT</span><b>${T.gbp(tot)}</b></div>` : '<p class="muted">Enter how much.</p>')
-          + (c.missing ? `<p class="warn">${c.missing} material${c.missing === 1 ? ' is' : 's are'} not in My prices, so ${c.missing === 1 ? 'it is' : 'they are'} left out.</p>` : '')
-          + '<p class="muted" style="font-size:13px;margin:6px 0 0">Quantities are estimates: check on site.</p>';
+        if (dims && !st.typed) { st.l = +body.querySelector('#jl').value || 0; st.h = +body.querySelector('#jh').value || 0; n = p2(st.l * st.h); st.n = n; body.querySelector('#jarea').textContent = `${num(st.l)} m × ${num(st.h)} m = ${num(n)} m²`; }
+        else { n = +body.querySelector('#jn').value || 0; st.n = n; }
+        const one = body.querySelector('#jone').checked;
+        const items = n > 0 ? T.kitLines(k, n, false) : [], lines = n > 0 ? T.kitLines(k, n, one) : [], tot = p2(lines.reduce((t, l) => t + T.lineAmt(l), 0)), c = T.kitCalc(k);
+        const lab = items.find(l => /^Labour/.test(l.d)), mats = items.filter(l => l !== lab).map(l => l.d);
+        const inc = joinAnd(mats.concat(lab ? ['labour (' + labText(lab) + ')'] : []));
+        body.querySelector('#jtotal').innerHTML = lines.length
+          ? `<small>Price for this job</small><b>${T.gbp(tot)}</b><small>before VAT</small><p class="jinc">Includes ${esc(inc)}.</p><p class="jest">An estimate: check on site.</p>`
+          : '<small>Price for this job</small><p class="muted" style="margin:6px 0 0">Enter an amount to see the price.</p>';
+        body.querySelector('#jprev').innerHTML = (items.length ? items.map(l => `<div class="jl"><span>${esc(l.d)}<small>${esc(UI.qtyText(l))} × ${esc(UI.priceText(l.price))}</small></span><b>${T.gbp(T.lineAmt(l))}</b></div>`).join('') + `<p class="muted" style="font-size:13px;margin:8px 0 0">Materials include extra for waste and are rounded up to what you can buy.${one ? ' The customer sees one line.' : ''}</p>` : '')
+          + (c.missing ? `<p class="warn">${c.missing} material${c.missing === 1 ? ' is' : 's are'} not in My prices, so ${c.missing === 1 ? 'it is' : 'they are'} left out.</p>` : '');
         body.querySelector('#jadd').disabled = !lines.length;
         return lines;
       };
       UI.stepBind(body);
-      body.addEventListener('input', e => {
-        if (e.target.id === 'jl' || e.target.id === 'jh') { const a = (+body.querySelector('#jl').value || 0) * (+body.querySelector('#jh').value || 0); if (a > 0) body.querySelector('#jn').value = String(+a.toFixed(2)); }
-        prev();
-      });
+      drawIn(); prev();
+      body.addEventListener('input', prev);
       body.addEventListener('click', e => {
-        const q = e.target.closest('[data-v]'); if (q) { body.querySelector('#jn').value = q.dataset.v; prev(); }
-        const m = e.target.closest('[data-one]'); if (m) { one = m.dataset.one === '1'; body.querySelectorAll('#jmode button').forEach(b => b.setAttribute('aria-pressed', String(b === m))); prev(); }
+        const qv = e.target.closest('[data-v]'); if (qv) { body.querySelector('#jn').value = qv.dataset.v; prev(); }
+        if (e.target.id === 'jtype') { st.typed = !st.typed; drawIn(); prev(); }
         if (e.target.id === 'jback') { d.close(); UI.jobSheet(cb); }
         if (e.target.id === 'jadd') { const lines = prev(); if (lines.length) { d.close(); cb(lines, k, n); } }
       });
-      prev();
     };
     body.addEventListener('click', e => { const t = e.target.closest('[data-k]'); if (t) { const k = T.kits().find(x => x.id === t.dataset.k); if (k) amount(k); } });
     pick();
