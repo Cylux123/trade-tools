@@ -388,6 +388,7 @@
     bucket: '<path d="M5 8.5h14l-1.6 11.5H6.6z"/><path d="M7.5 8.5a4.5 4.5 0 0 1 9 0"/><path d="M8 13h8"/>',
     door: '<path d="M6 21V3.5h12V21"/><path d="M4 21h16"/><circle cx="15" cy="12.5" r="1"/>',
     insul: '<path d="M3 7.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 12.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 17.5c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/>',
+    floor: '<path d="M12 3.5l9 4.5-9 4.5L3 8z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16l9 4.5 9-4.5"/>',
     skip: '<path d="M2.5 9h19l-2.2 10H4.7z"/><path d="M6.5 9l1.3-4h8.4l1.3 4"/><path d="M8 13h8"/>',
     wall: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8.5 4v16M15.5 4v16M8.5 11.5h7"/>',
     loft: '<path d="M2.5 13 12 5l9.5 8"/><path d="M5.5 11v9h13v-9"/><path d="M5.5 15.5h13"/>',
@@ -401,8 +402,21 @@
   T.CATS = [
     {id: 'labour', name: 'Labour', icon: 'labour'}, {id: 'timber', name: 'Timber', icon: 'timber'}, {id: 'boards', name: 'Boards', icon: 'board'},
     {id: 'fixings', name: 'Fixings', icon: 'screw'}, {id: 'finishing', name: 'Finishing', icon: 'bucket'}, {id: 'doors', name: 'Doors', icon: 'door'},
-    {id: 'insulation', name: 'Insulation', icon: 'insul'}, {id: 'other', name: 'Other', icon: 'skip'}
+    {id: 'flooring', name: 'Flooring', icon: 'floor'}, {id: 'insulation', name: 'Insulation', icon: 'insul'}, {id: 'other', name: 'Other', icon: 'skip'}
   ];
+  /* each category splits into subcategories, in this order */
+  T.SUBS = {
+    labour: ['Day and hourly rates', 'Call-outs and small jobs'],
+    timber: ['CLS studwork', 'Structural timber (C16 and C24)', 'Battens', 'Planed timber', 'Decking and fencing'],
+    boards: ['Plasterboard', 'Plywood and OSB', 'MDF and hardboard', 'Cement and tile backer'],
+    fixings: ['Screws and nails', 'Plugs, anchors and brackets', 'Hinges and hardware', 'Adhesives and foam'],
+    finishing: ['Skirting and architrave', 'Rails and window boards', 'Plastering and jointing', 'Sealants and decorating'],
+    doors: ['Doors', 'Linings and frames', 'Ironmongery'],
+    flooring: ['Floor boards and sheets', 'Laminate and underlay', 'Trims and beading'],
+    insulation: ['Mineral wool', 'PIR boards', 'Membranes and tapes'],
+    other: ['Skips and waste', 'Site consumables', 'Hire']
+  };
+  T.subOf = x => (T.SUBS[x.cat] || []).includes(x.sub) ? x.sub : '';
   T.cat = id => T.CATS.find(c => c.id === id) || T.CATS[T.CATS.length - 1];
 
   /* Starting list. Prices marked tp were read from Travis Perkins' website (retail, before VAT) on 15 Dec 2026; the rest are
@@ -410,21 +424,53 @@
      day and hour = your day rate (set once in Your rates). */
   T.PRICE_SOURCES = {tp: 'Travis Perkins retail price before VAT, checked 15 Dec 2026'};
   T.STARTER = [
-    ['lab_day', 'labour', 'day', 'Your day rate', 'day', 220], ['lab_hour', 'labour', 'hour', 'Your hourly rate', 'hour', 0], ['lab_mate', 'labour', 'lab', 'Labourer, day rate', 'day', 140],
-    ['cls63', 'timber', 'mat', 'CLS 38 × 63', 'm', 1.88, 'tp'], ['cls89', 'timber', 'mat', 'CLS 38 × 89', 'm', 2.72, 'tp'], ['c16_75', 'timber', 'mat', 'C16 47 × 75', 'm', 2.9], ['c16_100', 'timber', 'mat', 'C16 47 × 100', 'm', 3.6], ['c24_150', 'timber', 'mat', 'C24 47 × 150 joist', 'm', 5.4],
-    ['pb2412', 'boards', 'mat', 'Plasterboard 12.5 mm 2400 × 1200', 'sheet', 12.08, 'tp'], ['pb2409', 'boards', 'mat', 'Plasterboard 12.5 mm 2400 × 900', 'sheet', 10.5], ['pbmr', 'boards', 'mat', 'Moisture-resistant plasterboard 2400 × 1200', 'sheet', 16], ['ply18', 'boards', 'mat', 'Plywood 18 mm 2440 × 1220', 'sheet', 45], ['osb18', 'boards', 'mat', 'OSB3 18 mm 2440 × 1220', 'sheet', 28],
-    ['screws', 'fixings', 'mat', 'Drywall screws, box of 1000', 'box', 9], ['fixings', 'fixings', 'mat', 'Nails and fixings allowance', 'each', 12], ['hinges', 'fixings', 'mat', 'Door hinges', 'pair', 6], ['adhesive', 'fixings', 'mat', 'Grab adhesive', 'tube', 5],
-    ['plaster', 'finishing', 'mat', 'Multi-finish plaster 25 kg', 'bag', 12], ['skirt', 'finishing', 'mat', 'MDF skirting 18 × 119', 'm', 3.2], ['arch', 'finishing', 'mat', 'MDF architrave 18 × 69', 'm', 1.8], ['caulk', 'finishing', 'mat', 'Decorators caulk', 'tube', 3],
-    ['lining', 'doors', 'mat', 'Door lining set', 'set', 38], ['door', 'doors', 'mat', 'Internal door, standard', 'each', 70], ['latch', 'doors', 'mat', 'Latch and handle set', 'set', 18],
-    ['ins100', 'insulation', 'mat', 'Acoustic insulation 100 mm', 'm²', 4.5],
-    ['skip', 'other', 'mat', 'Skip hire, 6 yard', 'each', 280], ['waste', 'other', 'mat', 'Waste removal, van load', 'each', 60]
-  ].map(([key, cat, kind, name, unit, price, src]) => ({key, cat, kind, name, unit, price, src: src || ''}));
+    /* [key, category, subcategory, kind, name, unit, price, source] */
+    ['lab_day', 'labour', 'Day and hourly rates', 'day', 'Your day rate', 'day', 220], ['lab_hour', 'labour', 'Day and hourly rates', 'hour', 'Your hourly rate', 'hour', 0], ['lab_mate', 'labour', 'Day and hourly rates', 'lab', 'Labourer, day rate', 'day', 140], ['lab_app', 'labour', 'Day and hourly rates', 'lab', 'Apprentice, day rate', 'day', 100],
+    ['lab_call', 'labour', 'Call-outs and small jobs', 'lab', 'Call-out charge', 'each', 50], ['lab_min', 'labour', 'Call-outs and small jobs', 'lab', 'Small job, minimum charge', 'each', 80],
+    ['cls38', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 38', 'm', 1.3], ['cls63', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 63', 'm', 1.88, 'tp'], ['cls89', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 89', 'm', 2.72, 'tp'], ['cls140', 'timber', 'CLS studwork', 'mat', 'CLS 38 × 140', 'm', 4.2],
+    ['c16_75', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C16 47 × 75', 'm', 2.9], ['c16_100', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C16 47 × 100', 'm', 3.6], ['c16_125', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C16 47 × 125', 'm', 4.4],
+    ['c24_150', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C24 47 × 150 joist', 'm', 5.4], ['c24_175', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C24 47 × 175 joist', 'm', 6.4], ['c24_200', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C24 47 × 200 joist', 'm', 7.4], ['c24_225', 'timber', 'Structural timber (C16 and C24)', 'mat', 'C24 47 × 225 joist', 'm', 8.6],
+    ['bat2538', 'timber', 'Battens', 'mat', 'Roofing batten 25 × 38', 'm', 0.8], ['bat2550', 'timber', 'Battens', 'mat', 'Treated batten 25 × 50', 'm', 0.95], ['bat3850', 'timber', 'Battens', 'mat', 'Treated batten 38 × 50', 'm', 1.35],
+    ['pse1944', 'timber', 'Planed timber', 'mat', 'Planed softwood 19 × 44', 'm', 1.6], ['pse1969', 'timber', 'Planed timber', 'mat', 'Planed softwood 19 × 69', 'm', 2.3], ['pse2294', 'timber', 'Planed timber', 'mat', 'Planed softwood 22 × 94', 'm', 2.9], ['pse25144', 'timber', 'Planed timber', 'mat', 'Planed softwood 25 × 144', 'm', 4.6],
+    ['deck32', 'timber', 'Decking and fencing', 'mat', 'Decking board 32 × 125', 'm', 2.9], ['dpost', 'timber', 'Decking and fencing', 'mat', 'Treated post 100 × 100', 'm', 6.5], ['frail', 'timber', 'Decking and fencing', 'mat', 'Treated rail 47 × 75', 'm', 2.4], ['fpost', 'timber', 'Decking and fencing', 'mat', 'Fence post 75 × 75', 'm', 3.2],
+    ['pb2412', 'boards', 'Plasterboard', 'mat', 'Plasterboard 12.5 mm 2400 × 1200', 'sheet', 12.08, 'tp'], ['pb2409', 'boards', 'Plasterboard', 'mat', 'Plasterboard 12.5 mm 2400 × 900', 'sheet', 10.5], ['pb95', 'boards', 'Plasterboard', 'mat', 'Plasterboard 9.5 mm 2400 × 1200', 'sheet', 10.5], ['pb15', 'boards', 'Plasterboard', 'mat', 'Plasterboard 15 mm 2400 × 1200', 'sheet', 14.5],
+    ['pbmr', 'boards', 'Plasterboard', 'mat', 'Moisture-resistant plasterboard 2400 × 1200', 'sheet', 16], ['pbfr', 'boards', 'Plasterboard', 'mat', 'Fire-resistant plasterboard 12.5 mm 2400 × 1200', 'sheet', 15.5], ['pbac', 'boards', 'Plasterboard', 'mat', 'Acoustic plasterboard 12.5 mm 2400 × 1200', 'sheet', 19],
+    ['ply18', 'boards', 'Plywood and OSB', 'mat', 'Plywood 18 mm 2440 × 1220', 'sheet', 45], ['ply12', 'boards', 'Plywood and OSB', 'mat', 'Plywood 12 mm 2440 × 1220', 'sheet', 32], ['ply9', 'boards', 'Plywood and OSB', 'mat', 'Plywood 9 mm 2440 × 1220', 'sheet', 26], ['ply6', 'boards', 'Plywood and OSB', 'mat', 'Plywood 6 mm 2440 × 1220', 'sheet', 19],
+    ['marine18', 'boards', 'Plywood and OSB', 'mat', 'Marine plywood 18 mm 2440 × 1220', 'sheet', 68], ['osb18', 'boards', 'Plywood and OSB', 'mat', 'OSB3 18 mm 2440 × 1220', 'sheet', 28], ['osb11', 'boards', 'Plywood and OSB', 'mat', 'OSB3 11 mm 2440 × 1220', 'sheet', 17],
+    ['mdf18', 'boards', 'MDF and hardboard', 'mat', 'MDF 18 mm 2440 × 1220', 'sheet', 33], ['mdf12', 'boards', 'MDF and hardboard', 'mat', 'MDF 12 mm 2440 × 1220', 'sheet', 24], ['mdf9', 'boards', 'MDF and hardboard', 'mat', 'MDF 9 mm 2440 × 1220', 'sheet', 19], ['mdfmr', 'boards', 'MDF and hardboard', 'mat', 'Moisture-resistant MDF 18 mm 2440 × 1220', 'sheet', 42], ['hard3', 'boards', 'MDF and hardboard', 'mat', 'Hardboard 3 mm 2440 × 1220', 'sheet', 7],
+    ['cem12', 'boards', 'Cement and tile backer', 'mat', 'Cement board 12 mm 1200 × 800', 'sheet', 22], ['tbb10', 'boards', 'Cement and tile backer', 'mat', 'Tile backer board 10 mm 1200 × 600', 'sheet', 14.5],
+    ['screws', 'fixings', 'Screws and nails', 'mat', 'Drywall screws, box of 1000', 'box', 9], ['ws440', 'fixings', 'Screws and nails', 'mat', 'Wood screws 4 × 40, box of 200', 'box', 5.5], ['ws560', 'fixings', 'Screws and nails', 'mat', 'Wood screws 5 × 60, box of 200', 'box', 8.5], ['ws5100', 'fixings', 'Screws and nails', 'mat', 'Wood screws 5 × 100, box of 100', 'box', 9],
+    ['dscrew', 'fixings', 'Screws and nails', 'mat', 'Decking screws 4.5 × 60, box of 200', 'box', 11], ['nail65', 'fixings', 'Screws and nails', 'mat', 'Round wire nails 65 mm, 1 kg bag', 'bag', 4.5], ['nail50', 'fixings', 'Screws and nails', 'mat', 'Oval nails 50 mm, 1 kg bag', 'bag', 4], ['fixings', 'fixings', 'Screws and nails', 'mat', 'Nails and fixings allowance', 'each', 12],
+    ['plugs', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Wall plugs, pack of 100', 'pack', 4.5], ['pbfix', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Plasterboard fixings, pack of 50', 'pack', 8], ['frame100', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Frame fixings 7.5 × 100, box of 50', 'box', 24],
+    ['hanger', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Joist hanger', 'each', 1.6], ['strap', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Restraint strap', 'each', 2.4], ['bracket', 'fixings', 'Plugs, anchors and brackets', 'mat', 'Angle brackets, pack of 10', 'pack', 6],
+    ['hinges', 'fixings', 'Hinges and hardware', 'mat', 'Door hinges', 'pair', 6], ['bbhinge', 'fixings', 'Hinges and hardware', 'mat', 'Ball-bearing hinges', 'pair', 9], ['fhinge', 'fixings', 'Hinges and hardware', 'mat', 'Fire door hinges', 'pair', 12], ['dstop', 'fixings', 'Hinges and hardware', 'mat', 'Door stop', 'each', 3],
+    ['adhesive', 'fixings', 'Adhesives and foam', 'mat', 'Grab adhesive', 'tube', 5], ['foam', 'fixings', 'Adhesives and foam', 'mat', 'Expanding foam, 750 ml can', 'each', 6.5], ['glue', 'fixings', 'Adhesives and foam', 'mat', 'Wood glue, 1 litre', 'each', 9],
+    ['skirt', 'finishing', 'Skirting and architrave', 'mat', 'MDF skirting 18 × 119', 'm', 3.2], ['skirt144', 'finishing', 'Skirting and architrave', 'mat', 'MDF skirting 18 × 144', 'm', 4.1], ['skirt169', 'finishing', 'Skirting and architrave', 'mat', 'MDF skirting 18 × 169', 'm', 5], ['pskirt', 'finishing', 'Skirting and architrave', 'mat', 'Softwood skirting 19 × 144', 'm', 4.8],
+    ['arch', 'finishing', 'Skirting and architrave', 'mat', 'MDF architrave 18 × 69', 'm', 1.8], ['arch94', 'finishing', 'Skirting and architrave', 'mat', 'MDF architrave 18 × 94', 'm', 2.4],
+    ['dado', 'finishing', 'Rails and window boards', 'mat', 'Dado rail', 'm', 2.3], ['pic', 'finishing', 'Rails and window boards', 'mat', 'Picture rail', 'm', 2], ['wboard', 'finishing', 'Rails and window boards', 'mat', 'Window board 25 × 225', 'm', 9.5],
+    ['plaster', 'finishing', 'Plastering and jointing', 'mat', 'Multi-finish plaster 25 kg', 'bag', 12], ['bond', 'finishing', 'Plastering and jointing', 'mat', 'Bonding coat plaster 25 kg', 'bag', 11.5], ['pva', 'finishing', 'Plastering and jointing', 'mat', 'PVA bonding agent, 5 litre', 'each', 14],
+    ['joint', 'finishing', 'Plastering and jointing', 'mat', 'Jointing compound, 12.5 kg', 'each', 15], ['scrim', 'finishing', 'Plastering and jointing', 'mat', 'Scrim tape, 90 m roll', 'roll', 4.5], ['bead', 'finishing', 'Plastering and jointing', 'mat', 'Corner bead, 3 m', 'length', 2.8],
+    ['caulk', 'finishing', 'Sealants and decorating', 'mat', 'Decorators caulk', 'tube', 3], ['silicone', 'finishing', 'Sealants and decorating', 'mat', 'Silicone sealant', 'tube', 5.5], ['mask', 'finishing', 'Sealants and decorating', 'mat', 'Masking tape', 'roll', 3.5],
+    ['primer', 'finishing', 'Sealants and decorating', 'mat', 'Wood primer, 2.5 litre', 'each', 22], ['satin', 'finishing', 'Sealants and decorating', 'mat', 'Satin paint, 2.5 litre', 'each', 24], ['emul', 'finishing', 'Sealants and decorating', 'mat', 'Emulsion paint, 10 litre', 'each', 28],
+    ['door', 'doors', 'Doors', 'mat', 'Internal door, standard', 'each', 70], ['doorg', 'doors', 'Doors', 'mat', 'Internal door, glazed', 'each', 105], ['fd30', 'doors', 'Doors', 'mat', 'Fire door FD30', 'each', 135],
+    ['lining', 'doors', 'Linings and frames', 'mat', 'Door lining set', 'set', 38], ['flining', 'doors', 'Linings and frames', 'mat', 'Fire door lining set', 'set', 65],
+    ['latch', 'doors', 'Ironmongery', 'mat', 'Latch and handle set', 'set', 18], ['handles', 'doors', 'Ironmongery', 'mat', 'Lever handles on rose', 'pair', 14], ['mlock', 'doors', 'Ironmongery', 'mat', 'Mortice lock', 'each', 16], ['block', 'doors', 'Ironmongery', 'mat', 'Bathroom lock set', 'set', 12], ['closer', 'doors', 'Ironmongery', 'mat', 'Door closer', 'each', 35],
+    ['chip22', 'flooring', 'Floor boards and sheets', 'mat', 'Chipboard flooring P5 22 mm 2400 × 600', 'sheet', 11.5], ['tgb', 'flooring', 'Floor boards and sheets', 'mat', 'Softwood floorboard 19 × 125', 'm', 2.7],
+    ['lam8', 'flooring', 'Laminate and underlay', 'mat', 'Laminate flooring 8 mm', 'm²', 11], ['under', 'flooring', 'Laminate and underlay', 'mat', 'Flooring underlay, 15 m² roll', 'roll', 18],
+    ['thresh', 'flooring', 'Trims and beading', 'mat', 'Threshold bar', 'each', 8], ['scotia', 'flooring', 'Trims and beading', 'mat', 'Scotia beading', 'm', 1.3], ['quad', 'flooring', 'Trims and beading', 'mat', 'Quadrant beading', 'm', 1.2],
+    ['ins50', 'insulation', 'Mineral wool', 'mat', 'Acoustic insulation 50 mm', 'm²', 3.2], ['ins100', 'insulation', 'Mineral wool', 'mat', 'Acoustic insulation 100 mm', 'm²', 4.5], ['loft100', 'insulation', 'Mineral wool', 'mat', 'Loft insulation roll 100 mm', 'roll', 9], ['loft170', 'insulation', 'Mineral wool', 'mat', 'Loft insulation roll 170 mm', 'roll', 14],
+    ['pir50', 'insulation', 'PIR boards', 'mat', 'PIR board 50 mm 2400 × 1200', 'sheet', 26], ['pir100', 'insulation', 'PIR boards', 'mat', 'PIR board 100 mm 2400 × 1200', 'sheet', 46],
+    ['vcl', 'insulation', 'Membranes and tapes', 'mat', 'Vapour control layer, 50 m roll', 'roll', 32], ['foil', 'insulation', 'Membranes and tapes', 'mat', 'Foil tape', 'roll', 8],
+    ['skip', 'other', 'Skips and waste', 'mat', 'Skip hire, 6 yard', 'each', 280], ['waste', 'other', 'Skips and waste', 'mat', 'Waste removal, van load', 'each', 60], ['sacks', 'other', 'Skips and waste', 'mat', 'Rubble sacks, pack of 10', 'pack', 7],
+    ['dust', 'other', 'Site consumables', 'mat', 'Dust sheet 4 × 5 m', 'each', 6], ['floorp', 'other', 'Site consumables', 'mat', 'Floor protection roll', 'roll', 28], ['paper', 'other', 'Site consumables', 'mat', 'Sanding sheets, pack of 10', 'pack', 12],
+    ['tower', 'other', 'Hire', 'lab', 'Scaffold tower hire', 'day', 45], ['steps', 'other', 'Hire', 'lab', 'Podium steps hire', 'day', 20]
+  ].map(([key, cat, sub, kind, name, unit, price, src]) => ({key, cat, sub, kind, name, unit, price, src: src || ''}));
 
   const rates = () => { const p = T.data().profile; if (p.dayRate == null) p.dayRate = 220; if (p.markup == null) p.markup = 15; if (p.vatReg == null) p.vatReg = !!p.vatNo; return p; };
   T.rates = rates;
   const guessCat = n => /labour|rate\b|day rate|hourly/i.test(n) ? 'labour' : /\bcls\b|timber|c16|c24|joist|batten|stud/i.test(n) ? 'timber' : /board|ply|osb|chipboard/i.test(n) ? 'boards'
     : /screw|nail|fixing|hinge|adhesive|glue/i.test(n) ? 'fixings' : /plaster|skirt|archit|caulk|paint/i.test(n) ? 'finishing' : /door|lining|latch/i.test(n) ? 'doors' : /insul|wool/i.test(n) ? 'insulation' : 'other';
-  const fixItem = x => { if (!x.id) x.id = T.uid(); if (!x.kind) x.kind = 'lab'; if (!x.cat) x.cat = guessCat(x.name || ''); if (x.key == null) x.key = ''; if (x.src == null) x.src = ''; };
+  const fixItem = x => { if (!x.id) x.id = T.uid(); if (!x.kind) x.kind = 'lab'; if (!x.cat) x.cat = guessCat(x.name || ''); if (x.key == null) x.key = ''; if (x.src == null) x.src = ''; if (x.sub == null) { const st = x.key && T.STARTER.find(v => v.key === x.key); x.sub = st && st.cat === x.cat ? st.sub : ''; } };
   T.book = () => { const d = T.data(); d.prices = d.prices || []; d.prices.forEach(fixItem); return d.prices; };
   /* what you pay (or charge, for labour), and what the customer pays */
   T.cost = x => x.kind === 'day' ? +rates().dayRate || 0 : x.kind === 'hour' ? p4((+rates().dayRate || 0) / 8) : +x.price || 0;
@@ -530,23 +576,43 @@
 <div class="foot">${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
       `<div class="addbar"><button class="btn main" id="addJob" type="button">${UI.icon('wall')}Add a job</button><button class="btn" id="fromPrices" type="button">${UI.icon('tag')}From my prices</button><button class="btn" id="addLine" type="button">${esc(o.add || '＋ Blank line')}</button></div><p class="muted" style="margin:0 0 14px;font-size:13px">${esc(o.hint || 'A minus price takes money off.')} <button class="linkbtn" id="savePrices" type="button">Save these lines to my prices</button></p>`;
   };
+  /* the list of items, grouped by category and then subcategory. o.cat and o.sub: filters in use (their headings are left out); o.flat: no headings (searching) */
+  UI.bookList = (rows, row, o = {}) => {
+    let h = '';
+    T.CATS.forEach(c => {
+      const l = rows.filter(x => x.cat === c.id); if (!l.length) return;
+      const groups = (T.SUBS[c.id] || []).concat(['']).map(sb => ({sb, l: l.filter(x => T.subOf(x) === sb).sort((a, b) => (a.name || '').localeCompare(b.name || ''))})).filter(g => g.l.length);
+      if (!o.cat && !o.flat) h += `<div class="lh">${UI.icon(c.icon)}${esc(c.name)}</div>`;
+      groups.forEach(g => { if (!o.flat && !o.sub && groups.length > 1) h += `<div class="lh2">${esc(g.sb || 'Other')}</div>`; h += g.l.map(row).join(''); });
+    });
+    return h;
+  };
+  /* the subcategory chips for the chosen category (none when there is only one to choose) */
+  UI.subChips = (list, cat, sub) => {
+    if (!cat) return '';
+    const have = (T.SUBS[cat] || []).filter(sb => list.some(x => x.cat === cat && T.subOf(x) === sb));
+    return have.length < 2 ? '' : `<button type="button" class="chip" data-s="" aria-pressed="${!sub}">All</button>` + have.map(sb => `<button type="button" class="chip" data-s="${esc(sb)}" aria-pressed="${sub === sb}">${esc(sb)}</button>`).join('');
+  };
   /* pick one item from my prices; cb(item) */
   UI.priceSheet = (cb, o = {}) => {
     const list = T.book().filter(x => x.name);
-    const d = UI.sheet(`<h3>${esc(o.title || 'Add from my prices')}</h3>${list.length ? `<input id="psq" class="search" type="search" placeholder="Search, e.g. plasterboard" aria-label="Search my prices"><div class="chips" id="psc"></div><div id="psl" class="plist"></div>` : '<p class="muted">Nothing saved yet. Open My prices to start from the standard list.</p>'}
+    const d = UI.sheet(`<h3>${esc(o.title || 'Add from my prices')}</h3>${list.length ? `<input id="psq" class="search" type="search" placeholder="Search, e.g. plasterboard" aria-label="Search my prices"><div class="chips" id="psc"></div><div class="chips sub" id="pss"></div><div id="psl" class="plist"></div>` : '<p class="muted">Nothing saved yet. Open My prices to start from the standard list.</p>'}
 <div class="row" style="margin-top:10px"><a class="btn grow" href="prices.html">Edit my prices</a><button class="btn" id="psno" type="button">Close</button></div>`);
     d.querySelector('#psno').onclick = () => d.close();
     const l = d.querySelector('#psl'); if (!l) return;
-    let cat = '';
+    let cat = '', sub = '';
     const cats = T.CATS.filter(c => list.some(x => x.cat === c.id));
     const draw = () => {
       d.querySelector('#psc').innerHTML = `<button type="button" class="chip" data-c="" aria-pressed="${!cat}">All</button>` + cats.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('');
+      d.querySelector('#pss').innerHTML = UI.subChips(list, cat, sub);
       const k = d.querySelector('#psq').value.trim().toLowerCase();
-      const rows = list.filter(x => (!cat || x.cat === cat) && (!k || x.name.toLowerCase().includes(k))).sort((a, b) => T.CATS.indexOf(T.cat(a.cat)) - T.CATS.indexOf(T.cat(b.cat)) || a.name.localeCompare(b.name));
-      l.innerHTML = rows.length ? rows.map(x => `<button type="button" class="prow" data-id="${esc(x.id)}"><span class="itile">${UI.icon(T.cat(x.cat).icon)}</span><span class="pm"><b>${esc(x.name)}</b><small>${esc(UI.per(x.unit))}</small></span><b class="pp">${esc(UI.priceText(T.sell(x)))}</b></button>`).join('') : '<p class="muted">No match.</p>';
+      const rows = list.filter(x => (!cat || x.cat === cat) && (!sub || T.subOf(x) === sub) && (!k || x.name.toLowerCase().includes(k)));
+      const rowH = x => `<button type="button" class="prow" data-id="${esc(x.id)}"><span class="itile">${UI.icon(T.cat(x.cat).icon)}</span><span class="pm"><b>${esc(x.name)}</b><small>${esc(UI.per(x.unit))}</small></span><b class="pp">${esc(UI.priceText(T.sell(x)))}</b></button>`;
+      l.innerHTML = rows.length ? UI.bookList(rows, rowH, {cat, sub, flat: !!k}) : '<p class="muted">No match.</p>';
     };
     d.querySelector('#psq').addEventListener('input', draw);
-    d.querySelector('#psc').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; draw(); } });
+    d.querySelector('#psc').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; sub = ''; draw(); } });
+    d.querySelector('#pss').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { sub = b.dataset.s; draw(); } });
     l.addEventListener('click', e => { const b = e.target.closest('[data-id]'); const x = b && list.find(v => v.id === b.dataset.id); if (x) { d.close(); cb(x); } });
     draw();
   };

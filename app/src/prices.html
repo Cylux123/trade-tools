@@ -33,6 +33,7 @@
 <div class="card adj" id="adj"></div>
 <input id="q" class="search" type="search" placeholder="Search, e.g. plasterboard" aria-label="Search my prices">
 <div class="chips" id="cats"></div>
+<div class="chips sub" id="subs"></div>
 <div class="card" id="list"></div>
 <div class="pbar"><button class="btn main" id="add" type="button">＋ Add an item</button><button class="btn" id="std" type="button">Add the standard list</button></div>
 <p class="muted" style="font-size:13px" id="src"></p>
@@ -52,10 +53,10 @@ const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc, mon
 /* opened from a calculator: go back to it */
 const bk = T.qs('back'); if (bk && /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(bk)) { $('back').href = bk; $('back').textContent = '‹ Back'; }
 const r = T.rates(), book = T.book(); T.kits(); T.save();
-const UNITS = ['m', 'sheet', 'each', 'box', 'bag', 'set', 'tube', 'pair', 'm²', 'day', 'hour'];
+const UNITS = ['m', 'sheet', 'each', 'box', 'bag', 'pack', 'roll', 'length', 'set', 'tube', 'pair', 'm²', 'day', 'hour'];
 const KUNITS = ['m²', 'm', 'door', 'door side', 'each', 'room'];
 const KICONS = ['wall', 'door', 'skirt', 'arch', 'loft', 'pipe', 'timber', 'board', 'tag'];
-let cat = '', undo = null;
+let cat = '', subSel = '', undo = null;
 
 /* ---- your rates ---- */
 function drawRates() {
@@ -89,9 +90,9 @@ function drawList() {
   const k = $('q').value.trim().toLowerCase();
   const used = T.CATS.filter(c => book.some(x => x.cat === c.id));
   $('cats').innerHTML = `<button type="button" class="chip" data-c="" aria-pressed="${!cat}">All ${book.length}</button>` + used.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('');
-  const rows = book.filter(x => (!cat || x.cat === cat) && (!k || (x.name || '').toLowerCase().includes(k)));
-  let h = '';
-  T.CATS.forEach(c => { const l = rows.filter(x => x.cat === c.id).sort((a, b) => (a.name || '').localeCompare(b.name || '')); if (l.length) h += `${cat || k ? '' : `<div class="lh">${UI.icon(c.icon)}${esc(c.name)}</div>`}${l.map(row).join('')}`; });
+  $('subs').innerHTML = k ? '' : UI.subChips(book, cat, subSel);
+  const rows = book.filter(x => (!cat || x.cat === cat) && (!subSel || k || T.subOf(x) === subSel) && (!k || (x.name || '').toLowerCase().includes(k)));
+  const h = UI.bookList(rows, row, {cat, sub: subSel, flat: !!k});
   $('list').innerHTML = h || (book.length ? '<p class="muted" style="margin:6px 0 10px">No match.</p>' : '<p class="muted" style="margin:6px 0 10px">Nothing here yet. Tap <b>Add the standard list</b> for a ready-made list, then change what you need.</p>');
   const mats = book.filter(x => x.kind === 'mat').length;
   $('adj').innerHTML = mats ? `<b>Prices higher or lower at your merchant?</b><p class="muted" style="margin:2px 0 8px;font-size:14px">Move all ${mats} material prices in one go.</p><div class="chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-adj="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}%</button>`).join('')}${undo ? '<button type="button" class="chip" id="undo">Undo</button>' : ''}</div>` : '';
@@ -99,7 +100,8 @@ function drawList() {
   $('src').textContent = book.some(x => x.src) ? 'Checked prices: ' + T.PRICE_SOURCES.tp + '. Trade accounts usually pay less. Other starting prices are rough examples to change.' : '';
 }
 $('q').addEventListener('input', drawList);
-$('cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; drawList(); } });
+$('cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; subSel = ''; drawList(); } });
+$('subs').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { subSel = b.dataset.s; drawList(); } });
 $('list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); const x = b && book.find(v => v.id === b.dataset.id); if (x) editItem(x); });
 $('adj').addEventListener('click', e => {
   const b = e.target.closest('[data-adj]');
@@ -111,15 +113,18 @@ $('std').onclick = () => { const n = T.priceAddStarter(); drawList(); drawKits()
 
 function editItem(x) {
   const isNew = !x, rate = x && (x.kind === 'day' || x.kind === 'hour');
-  const v = x ? Object.assign({}, x) : {id: T.uid(), key: '', name: '', unit: 'each', price: 0, kind: 'mat', cat: cat || 'other', src: ''};
+  const v = x ? Object.assign({}, x) : {id: T.uid(), key: '', name: '', unit: 'each', price: 0, kind: 'mat', cat: cat || 'other', sub: cat ? subSel : '', src: ''};
   const d = UI.sheet(`<h3>${isNew ? 'Add an item' : 'Edit price'}</h3>
 <label class="f">Name<input id="eN" type="text" value="${esc(v.name)}" placeholder="e.g. 18 mm MDF sheet"></label>
 ${rate ? '' : `<p class="lbl">How it is priced</p><div class="segc" id="eK"><button type="button" data-k="mat" aria-pressed="${v.kind === 'mat'}">Material + my markup</button><button type="button" data-k="lab" aria-pressed="${v.kind !== 'mat'}">Fixed price</button></div>
 <p class="lbl">Category</p><div class="chips" id="eC">${T.CATS.map(c => `<button type="button" class="chip" data-c="${c.id}" aria-pressed="${v.cat === c.id}">${UI.icon(c.icon)}${esc(c.name)}</button>`).join('')}</div>
+<p class="lbl">Type</p><div class="chips" id="eSub"></div>
 <p class="lbl">Sold by the</p><div class="chips" id="eU">${UNITS.map(u => `<button type="button" class="chip" data-u="${esc(u)}" aria-pressed="${v.unit === u}">${esc(u)}</button>`).join('')}</div>`}
 <p class="lbl" id="ePL"></p>${UI.stepper('eP', rate ? T.cost(v) : v.price, {pre: '£', step: 1, label: 'Price in pounds'})}
 <p class="muted" id="eS" style="margin:-2px 0 14px"></p>
 <div class="row"><button class="btn main grow" id="eOk" type="button">Save</button>${isNew || rate ? '' : '<button class="btn danger" id="eDel" type="button">Delete</button>'}<button class="btn" id="eNo" type="button">Cancel</button></div>`);
+  const drawSub = () => { const el = d.querySelector('#eSub'); if (el) el.innerHTML = (T.SUBS[v.cat] || []).map(sb => `<button type="button" class="chip" data-s="${esc(sb)}" aria-pressed="${T.subOf(v) === sb}">${esc(sb)}</button>`).join(''); };
+  drawSub();
   const stepFor = p => p < 5 ? 0.1 : p < 50 ? 0.5 : 5;
   const show = () => {
     const p = +d.querySelector('#eP').value || 0;
@@ -130,9 +135,10 @@ ${rate ? '' : `<p class="lbl">How it is priced</p><div class="segc" id="eK"><but
   UI.stepBind(d, show);
   d.addEventListener('input', show);
   d.addEventListener('click', e => {
-    const k = e.target.closest('[data-k]'), c = e.target.closest('[data-c]'), u = e.target.closest('[data-u]');
+    const k = e.target.closest('[data-k]'), c = e.target.closest('[data-c]'), u = e.target.closest('[data-u]'), sb = e.target.closest('#eSub [data-s]');
+    if (sb) { v.sub = v.sub === sb.dataset.s ? '' : sb.dataset.s; drawSub(); }
     if (k) { v.kind = k.dataset.k; d.querySelectorAll('#eK button').forEach(b => b.setAttribute('aria-pressed', String(b === k))); show(); }
-    if (c) { v.cat = c.dataset.c; d.querySelectorAll('#eC .chip').forEach(b => b.setAttribute('aria-pressed', String(b === c))); }
+    if (c) { v.cat = c.dataset.c; v.sub = ''; drawSub(); d.querySelectorAll('#eC .chip').forEach(b => b.setAttribute('aria-pressed', String(b === c))); }
     if (u) { v.unit = u.dataset.u; d.querySelectorAll('#eU .chip').forEach(b => b.setAttribute('aria-pressed', String(b === u))); show(); }
     if (e.target.id === 'eNo') d.close();
     if (e.target.id === 'eDel' && confirm(`Delete "${v.name || 'this item'}" from my prices?`)) { book.splice(book.indexOf(x), 1); T.save(); d.close(); drawList(); drawKits(); }

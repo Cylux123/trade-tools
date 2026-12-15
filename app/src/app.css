@@ -258,7 +258,7 @@ body.tt .segc button[aria-pressed=true]{background:var(--card);color:var(--ink);
 .pbsum p{margin:0 0 8px;color:var(--soft)}
 .autob{display:block;font-size:12.5px;font-weight:400;color:var(--soft);margin-top:4px}
 .hchips{padding:0 0 10px}
-.tchips{flex-wrap:wrap;margin-top:10px}
+.tchips{flex-wrap:nowrap;overflow-x:auto;margin-top:10px;padding-bottom:6px}
 .rrow{flex-wrap:wrap}
 .rrow .step{flex:1 1 100%;width:auto;margin-top:6px}
 dialog.sheet{max-height:92vh;overflow:auto}
@@ -277,3 +277,6 @@ dialog.sheet{max-height:92vh;overflow:auto}
 .swrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;margin-top:10px;border-top:1px solid var(--rule)}
 .swrow b{display:block;font-size:15px}.swrow small{display:block;color:var(--soft);font-size:13px}
 .jdet{border-top:1px solid var(--rule)}.jdet summary{cursor:pointer;padding:12px 0;font-weight:600}
+
+.lh2{margin:10px 0 2px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.chips.sub{margin-top:-4px}.chips.sub .chip{min-height:34px;font-size:14px;padding:0 12px}
