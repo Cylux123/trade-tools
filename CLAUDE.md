@@ -26,3 +26,4 @@ Tools and website for UK builders and carpenters, built and run by Claude for th
 - No invented testimonials, results or statistics. Cite sources for public figures.
 - Marketing skills (MIT, from coreyhaines31/marketingskills) live in `.agents/skills/`. Read `product-marketing` first for any marketing task.
 - Never commit secrets, customer data or API keys: this repository is public.
+- Security and legal: see `docs/SECURITY.md` and `docs/LEGAL.md`. No third-party requests from pages (fonts are self-hosted). Escape every user string. Rebuild (`node scripts/copy-web.mjs`) after changing `config.js` so the content security policy names the sign-in server.

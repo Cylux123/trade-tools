@@ -2,6 +2,9 @@ name: Web layer check
 on:
   push:
     branches: [main]
+permissions:
+  contents: read
+
 jobs:
   web:
     runs-on: ubuntu-latest

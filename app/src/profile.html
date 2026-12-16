@@ -34,6 +34,8 @@
 <a class="card link row" href="guide.html"><span class="grow"><b>How it works</b><br><span class="muted">The five steps, with pictures</span></span>›</a>
 <h2>Reminders</h2>
 <div class="card" id="notif"></div>
+<h2>Privacy lock</h2>
+<div class="card" id="lockCard"></div>
 <h2>Construction tax</h2>
 <div class="card" id="cis"></div>
 <h2>Your documents</h2>
@@ -51,7 +53,7 @@
 <p class="muted" style="margin-top:12px" id="count"></p>
 </div>
 <div class="row" style="margin:10px 0 18px"><button class="btn danger" id="wipe" type="button">Erase all data</button></div>
-<p class="muted"><a href="privacy.html">Privacy policy</a></p>
+<p class="muted"><a href="terms.html">Terms of use</a> · <a href="privacy.html">Privacy policy</a></p>
 <p class="muted">Trade Tools gives estimates only. Check measurements and quantities on site.</p>
 </main></div>
 <script src="app.js"></script>
@@ -75,6 +77,25 @@ $('cis').addEventListener('change', e => { if (e.target.id === 'cisOn') { p.cisO
 $('cis').addEventListener('input', e => { if (e.target.id === 'utr') { p.cisUtr = e.target.value.trim(); T.save(); } });
 $('cis').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { p.cisRate = +b.dataset.r; T.save(); drawCis(); } });
 drawCis();
+function drawLock() {
+  const on = T.lockOn();
+  $('lockCard').innerHTML = `<p style="margin:0 0 8px"><b>${on ? 'PIN lock is on' : 'PIN lock is off'}</b></p><p class="muted" style="margin:0 0 10px;font-size:13px">A PIN keeps other people out of your customers and prices if they pick up your phone. It is asked when the app opens and after it has been in the background for a short while. It does not replace your phone's own passcode.</p>
+${on ? '<div class="row"><button class="btn small" id="lkChange" type="button">Change PIN</button><button class="btn small" id="lkNow" type="button">Lock now</button><button class="btn small danger" id="lkOff" type="button">Turn off</button></div>' : '<button class="btn main" id="lkOn" type="button">Set a PIN</button>'}`;
+}
+function pinSheet(title, fields, done) {
+  const d = UI.sheet(`<h3>${title}</h3>${fields.map(([id, l]) => `<label class="f">${l}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></label>`).join('')}<p class="muted" id="pmsg" style="min-height:20px"></p><div class="row"><button class="btn main grow" id="pok" type="button">Save</button><button class="btn" id="pno" type="button">Cancel</button></div>`);
+  const q = id => d.querySelector('#' + id); q('pno').onclick = () => d.close();
+  q('pok').onclick = async () => { try { await done(id => q(id).value); d.close(); drawLock(); } catch (e) { q('pmsg').textContent = e.message; } };
+}
+const wrongPin = r => new Error(r.wait ? `Too many tries. Wait ${r.wait} seconds.` : 'That is not your current PIN.');
+$('lockCard').addEventListener('click', e => {
+  const id = e.target.id;
+  if (id === 'lkOn') pinSheet('Set a PIN', [['n1', 'New PIN (4 to 6 digits)'], ['n2', 'Type it again']], async v => { if (v('n1') !== v('n2')) throw new Error('The two PINs do not match.'); await T.lockSet(v('n1')); sessionStorage.setItem('tt-unlocked', String(Date.now())); UI.toast('PIN lock is on'); });
+  if (id === 'lkChange') pinSheet('Change PIN', [['o', 'Current PIN'], ['n1', 'New PIN (4 to 6 digits)'], ['n2', 'Type the new PIN again']], async v => { const r = await T.lockTry(v('o')); if (!r.ok) throw wrongPin(r); if (v('n1') !== v('n2')) throw new Error('The two new PINs do not match.'); await T.lockSet(v('n1')); UI.toast('PIN changed'); });
+  if (id === 'lkOff') pinSheet('Turn off the PIN lock', [['o', 'Current PIN']], async v => { const r = await T.lockTry(v('o')); if (!r.ok) throw wrongPin(r); T.lockOff(); UI.toast('PIN lock is off'); });
+  if (id === 'lkNow') T.lockNow();
+});
+drawLock();
 function renderAcct() {
   const a = T.account(), el = $('acct');
   if (!a) {

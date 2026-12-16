@@ -1053,4 +1053,51 @@ ${q ? '<button class="btn" id="iplan" type="button" style="margin-top:8px;width:
     $('price').addEventListener('input', draw); setTimeout(draw, 0);
   }
 
+
+  /* ---------- PIN lock ----------
+     A 4 to 6 digit PIN asked for when the app opens and after it has been in the background for a while. It keeps other people out of your
+     customers and prices if they pick up your phone. It does not encrypt what is stored: the phone's own passcode and encryption do that. */
+  const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const pinKey = async (pin, salt, iter) => b64(new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256'}, await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']), 256)));
+  T.lockOn = () => !!(T.data().profile.lock && T.data().profile.lock.hash);
+  T.pinOk = pin => /^\d{4,6}$/.test(pin || '');
+  T.lockSet = async pin => { if (!T.pinOk(pin)) throw new Error('The PIN must be 4 to 6 digits.'); const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 150000; T.data().profile.lock = {salt: b64(salt), iter, hash: await pinKey(pin, salt, iter)}; T.save(); };
+  T.lockCheck = async pin => { const l = T.data().profile.lock; if (!l) return true; try { return (await pinKey(String(pin), unb64(l.salt), l.iter)) === l.hash; } catch (e) { return false; } };
+  T.lockOff = () => { delete T.data().profile.lock; T.save(); sessionStorage.removeItem('tt-unlocked'); localStorage.removeItem('tt-lockfail'); };
+  /* after 5 wrong tries the app makes you wait: 30 seconds, doubling each time, up to an hour */
+  const fails = () => { try { return JSON.parse(localStorage.getItem('tt-lockfail')) || {n: 0, until: 0}; } catch (e) { return {n: 0, until: 0}; } };
+  T.lockWait = () => Math.max(0, Math.ceil((fails().until - Date.now()) / 1000));
+  T.lockTry = async pin => {
+    if (T.lockWait() > 0) return {ok: false, wait: T.lockWait()};
+    if (await T.lockCheck(pin)) { localStorage.removeItem('tt-lockfail'); return {ok: true}; }
+    const f = fails(); f.n++; if (f.n >= 5) f.until = Date.now() + Math.min(3600, 30 * 2 ** (f.n - 5)) * 1000; localStorage.setItem('tt-lockfail', JSON.stringify(f));
+    return {ok: false, wait: T.lockWait(), left: Math.max(0, 5 - f.n)};
+  };
+  const AWAY = 30000; let hiddenAt = 0;
+  function showLock() {
+    if (document.getElementById('ttLock') || !T.lockOn()) return;
+    const el = document.createElement('div'); el.id = 'ttLock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Enter your PIN');
+    el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#fbf7ef);color:var(--ink,#1c1915);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;font:600 17px var(--font,system-ui)';
+    el.innerHTML = '<div style="font-size:24px;font-weight:700">Trade Tools</div><div class="muted" style="font-weight:500">Enter your PIN</div><input id="lkPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN" style="font:600 28px var(--font,system-ui);letter-spacing:.3em;text-align:center;width:9em;max-width:80vw;padding:12px;border-radius:12px;border:2px solid var(--rule,#d9cfbd);background:var(--card,#fff);color:inherit"><div id="lkMsg" role="status" style="min-height:22px;font-weight:500"></div><button id="lkGo" type="button" class="btn main" style="min-width:9em">Unlock</button><button id="lkForgot" type="button" class="linkbtn" style="font-weight:500">Forgot PIN</button>';
+    [...document.body.children].forEach(c => c.setAttribute('inert', '')); document.body.appendChild(el);
+    const pin = el.querySelector('#lkPin'), msg = el.querySelector('#lkMsg');
+    const unlock = () => { sessionStorage.setItem('tt-unlocked', String(Date.now())); el.remove(); document.querySelectorAll('[inert]').forEach(c => c.removeAttribute('inert')); };
+    const go = async () => {
+      const r = await T.lockTry(pin.value); pin.value = '';
+      if (r.ok) return unlock();
+      msg.textContent = r.wait ? `Too many tries. Wait ${r.wait} seconds.` : `Wrong PIN. ${r.left} ${r.left === 1 ? 'try' : 'tries'} before a wait.`; pin.focus();
+    };
+    el.querySelector('#lkGo').onclick = go; pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    el.querySelector('#lkForgot').onclick = () => {
+      if (!confirm('If you forget your PIN, the only way in is to erase everything on this phone: jobs, customers, quotes, invoices, prices and photos. Restore a backup file afterwards if you have one. Erase everything now?')) return;
+      T.lockOff(); T.eraseAll(); location.href = 'index.html';
+    };
+    setTimeout(() => pin.focus(), 50);
+  }
+  T.lockNow = () => { sessionStorage.removeItem('tt-unlocked'); showLock(); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > AWAY && T.lockOn()) T.lockNow();
+  });
+  if (T.lockOn() && !sessionStorage.getItem('tt-unlocked')) showLock();
+  /* A page opened after unlocking in the same session stays unlocked; a new launch of the app asks again. */
 })();

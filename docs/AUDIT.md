@@ -158,3 +158,6 @@ Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.
 - Verified source: first quarter 6 Apr-5 Jul 2026 due 7 Aug 2026 (ICAEW). Later deadlines follow the 7th of the following month pattern; not separately verified. Thresholds: GBP 50,000 from Apr 2026, 30,000 Apr 2027, 20,000 Apr 2028 (gov.uk).
 - Not covered: calendar-quarter election, accruals basis, VAT-inclusive cost entry.
 - Tests: e2e_qtr (12 checks) outside the repo.
+
+## Security and legal pass (16 Dec 2026)
+See `docs/SECURITY.md` and `docs/LEGAL.md`. Added: content security policy, self-hosted website fonts, PIN lock, hostile-input test (e2e_sec, 27 checks), lock tests (e2e_lock, 17), terms page, rewritten privacy policy, Apple privacy manifest, read-only workflow permissions.
