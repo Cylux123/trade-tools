@@ -28,10 +28,10 @@ const pr = T.data().profile, money = T.gbp;
 $('back').href = 'invoice.html?id=' + encodeURIComponent(inv.id);
 $('back').textContent = '‹ ' + inv.number;
 const rno = 'RCT-' + inv.number.replace(/^INV-/, '');
-const paid = T.invPaid(inv), bal = T.invBalance(inv), full = inv.total > 0 && bal <= 0.004;
+const paid = T.invPaid(inv), bal = T.invBalance(inv), full = T.payable(inv) > 0 && bal <= 0.004;
 const last = Math.max(...inv.payments.map(p => p.at));
 $('h').textContent = rno;
-$('sub').textContent = full ? `Paid in full · ${money(inv.total)}` : `${money(paid)} received · ${money(bal)} still to pay`;
+$('sub').textContent = full ? `Paid in full · ${money(T.payable(inv))}` : `${money(paid)} received · ${money(bal)} still to pay`;
 
 function docHTML() {
   const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
@@ -45,7 +45,7 @@ function docHTML() {
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(last))}</span><br><span style="white-space:nowrap">For invoice: <b>${esc(inv.number)}</b></span></div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(inv.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(inv.label)}</div>
 <table style="width:100%;border-collapse:collapse"><tr style="color:#6b6257;font-size:.85em;text-align:left"><th style="font-weight:600;padding-bottom:4px">Date</th><th style="font-weight:600;padding-bottom:4px">Paid by</th><th style="font-weight:600;padding-bottom:4px;text-align:right">Amount</th></tr>${rows}
-${tot('Invoice total', money(inv.total))}${tot('Received to date', money(paid))}${tot(full ? 'Paid in full' : 'Balance still to pay', money(Math.max(0, bal)), true)}</table>
+${tot('Invoice total', money(T.payable(inv)))}${tot('Received to date', money(paid))}${tot(full ? 'Paid in full' : 'Balance still to pay', money(Math.max(0, bal)), true)}</table>
 ${full ? '<div style="margin-top:16px;text-align:center;font-weight:700;letter-spacing:.12em;color:#2f7d4f;border:2px solid #2f7d4f;border-radius:8px;padding:8px">PAID IN FULL · THANK YOU</div>' : '<div style="margin-top:14px;color:#6b6257;font-size:.9em">This receipt covers the payments received so far. The balance is still due.</div>'}
 </div>`;
 }

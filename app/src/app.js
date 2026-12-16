@@ -21,7 +21,7 @@
   T.lineAmt = i => (i.qty != null && i.price != null) ? p2((+i.qty || 0) * (+i.price || 0)) : p2(i.amt);
   T.p4 = p4; T.p2 = p2;
   T.fixLines = items => items.forEach(i => { if (i.qty == null || i.price == null) { i.qty = 1; i.price = p4(i.amt); i.unit = i.unit || ''; } i.amt = T.lineAmt(i); });
-  T.copyLines = items => items.map(i => { const c = {d: i.d, qty: i.qty, unit: i.unit || '', price: i.price, amt: T.lineAmt(i)}; if (i.vat != null && i.vat !== '') c.vat = +i.vat; if (c.qty == null || c.price == null) { c.qty = 1; c.price = p4(i.amt); } return c; });
+  T.copyLines = items => items.map(i => { const c = {d: i.d, qty: i.qty, unit: i.unit || '', price: i.price, amt: T.lineAmt(i)}; if (i.vat != null && i.vat !== '') c.vat = +i.vat; if (i.mat) c.mat = true; if (c.qty == null || c.price == null) { c.qty = 1; c.price = p4(i.amt); } return c; });
   T.docRate = d => d.vatRate != null && d.vatRate !== '' ? +d.vatRate : 20;
   T.lineRate = (d, i) => !d.vatOn ? 0 : (i.vat != null && i.vat !== '' ? +i.vat : T.docRate(d));
   T.totals = q => {
@@ -363,15 +363,22 @@
         : [T.mkLine(`${label}, ${pct}% of ${q.number}`, 1, '', q.subtotal * pct / 100, by.length ? by[0].rate : null)];
     } else if (kind === 'final' && q) {
       label = 'Final balance';
-      items = T.copyLines(q.items).concat(earlier.flatMap(e => e.items.map(it => T.mkLine(`Less ${e.number}, ${e.label.toLowerCase()}${e.items.length > 1 ? ` (VAT ${T.lineRate(e, it)}%)` : ''}`, 1, '', -T.lineAmt(it), it.vat))));
+      items = T.copyLines(q.items).concat(earlier.flatMap(e => e.items.map(it => { const l = T.mkLine(`Less ${e.number}, ${e.label.toLowerCase()}${e.items.length > 1 ? ` (VAT ${T.lineRate(e, it)}%)` : ''}`, 1, '', -T.lineAmt(it), it.vat); if (it.mat) l.mat = true; return l; })));
     } else { kind = 'extra'; label = o.label || 'Extra work'; items = [T.mkLine(label, 1, '', 0)]; }
     const now = Date.now();
+    const cisOn = T.isPro() && pr.cisOn && pr.cisRate != null && pr.cisRate !== '';
+    if (cisOn && (kind === 'deposit' || kind === 'stage') && q) {
+      /* keep the labour and materials share of the quote, so the CIS deduction adds up across all the invoices */
+      const mat = q.items.filter(l => l.mat).reduce((t, l) => t + T.lineAmt(l), 0), share = q.subtotal > 0 ? Math.min(1, mat / q.subtotal) : 0;
+      if (share > 0) items = items.flatMap(l => { const a = T.lineAmt(l), m = Math.round(a * share * 100) / 100, r = l.vat, x = T.mkLine(l.d + ' (materials)', 1, '', m, r); x.mat = true; return [T.mkLine(l.d + ' (labour)', 1, '', a - m, r), x]; });
+    }
     const inv = {
       id: T.uid(), number: 'INV-' + String(++d.inn).padStart(4, '0'), jobId: j.id, quoteId: q ? q.id : '', kind, label,
       title: T.jobTitle(j), site: j.site || c.address || '',
       customer: {name: c.name || '', phone: c.phone || '', email: c.email || '', address: c.address || ''},
       items, vatOn, vatRate, created: now, due: T.endOfDay(now + (+pr.payDays || 7) * 864e5), sent: 0, payments: [], notes: ''
     };
+    if (cisOn) inv.cis = +pr.cisRate;
     Object.assign(inv, T.totals(inv));
     d.invoices.unshift(inv); j.updated = now; T.save();
     return inv;
@@ -592,6 +599,19 @@
     const vat = d.vatOn ? t.vatBy.map(g => tot(`VAT at ${g.rate}%${t.vatBy.length > 1 ? ' on ' + money(g.net) : ''}`, money(g.vat))).join('') : '';
     return `<table style="width:100%;border-collapse:collapse${detail ? ';font-size:.9em' : ''}">${head}${rows}${tot('Subtotal', money(t.subtotal))}${vat}${tot(o.totalLabel || 'Total', money(t.total), o.bold !== false)}${(o.more || []).map(m => tot(m[0], m[1], m[2])).join('')}</table>`;
   };
+  /* The extra rows and wording for CIS and the reverse charge, shown under the total on an invoice. */
+  UI.taxRows = d => {
+    const rows = [], money = T.gbp, c = T.cisCalc(d), t = T.totals(d);
+    if (c.rate != null) {
+      rows.push([`Labour ${money(c.labour)}, materials ${money(c.materials)}`, '']);
+      rows.push([`Less CIS deduction (${c.rate}% of labour)`, '−' + money(c.deduction)]);
+    }
+    if (d.rc && d.vatOn) rows.push(['Less VAT, which the customer pays to HMRC (reverse charge)', '−' + money(t.vat)]);
+    if (rows.length) rows.push(['To pay', money(T.payable(d)), true]);
+    return rows;
+  };
+  UI.taxNote = d => d.rc && d.vatOn ? 'Domestic reverse charge: customer to pay the VAT to HMRC. VAT Act 1994 section 55A applies.' : '';
+  UI.taxText = d => UI.taxRows(d).filter(r => r[1]).map(r => `${r[0]}: ${r[1]}`).concat(UI.taxNote(d) || []);
   /* VAT choice for the whole document, then an optional rate on each line */
   UI.vatSelect = (d, pr) => `<label class="f"><span>VAT</span><select id="vatSel"><option value="none"${d.vatOn ? '' : ' selected'}>No VAT added</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${d.vatOn && T.docRate(d) === r.rate ? ' selected' : ''}>Add VAT at ${r.rate}% (${r.name})</option>`).join('')}</select></label>
 <p class="muted" style="margin:-4px 0 12px;font-size:13px">${d.vatOn && !pr.vatNo ? 'Add your VAT number in Profile so it shows on the document. ' : ''}You choose the rate. Check which one applies to the work with HMRC or your accountant.</p>`;
@@ -601,7 +621,7 @@
     return `<datalist id="units">${['each', 'm', 'sq m', 'sheets', 'boxes', 'bags', 'days', 'hours', 'item'].map(u => `<option value="${u}">`).join('')}</datalist>` + d.items.map((i, n) => `<div class="line" data-n="${n}">
 <input class="d" type="text" value="${esc(i.d)}" placeholder="${esc(o.ph || 'Material or work, e.g. 12.5 mm plasterboard')}" aria-label="Description">
 <div class="g"><label>Qty<input class="q" type="number" inputmode="decimal" step="any" value="${i.qty || ''}" placeholder="0"></label><label>Unit<input class="u" type="text" list="units" value="${esc(i.unit)}" placeholder="each" autocapitalize="none" autocomplete="off"></label><label>Price each (£)<input class="a" type="number" inputmode="decimal" step="any" value="${i.price || ''}" placeholder="0.00"></label></div>
-<div class="foot">${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
+<div class="foot">${o.mat ? `<label class="matbox"><input type="checkbox" class="m"${i.mat ? ' checked' : ''}> Materials</label>` : ''}${d.vatOn ? `<select class="v" aria-label="VAT rate for this line"><option value="">Same as the rest (${T.docRate(d)}%)</option>${T.VAT_RATES.map(r => `<option value="${r.rate}"${i.vat != null && i.vat !== '' && +i.vat === r.rate ? ' selected' : ''}>${r.rate}% VAT (${r.name})</option>`).join('')}</select>` : '<span></span>'}<b class="lt">${T.gbp(T.lineAmt(i))}</b><button class="btn small danger" data-rm aria-label="Remove line" type="button">✕</button></div></div>`).join('') +
       `<div class="addbar"><button class="btn main" id="addJob" type="button">${UI.icon('wall')}Add a job</button><button class="btn" id="fromPrices" type="button">${UI.icon('tag')}From my prices</button><button class="btn" id="addLine" type="button">${esc(o.add || '＋ Blank line')}</button></div><p class="muted" style="margin:0 0 14px;font-size:13px">${esc(o.hint || 'A minus price takes money off.')} <button class="linkbtn" id="savePrices" type="button">Save these lines to my prices</button></p>`;
   };
   /* the list of items, grouped by category and then subcategory. o.cat and o.sub: filters in use (their headings are left out); o.flat: no headings (searching) */
@@ -724,15 +744,18 @@
       i.amt = T.lineAmt(i); row.querySelector('.lt').textContent = T.gbp(i.amt); o.onChange();
     });
     el.addEventListener('change', e => {
-      const row = e.target.closest('.line'); if (!row || !e.target.classList.contains('v')) return;
-      const i = d.items[+row.dataset.n]; if (e.target.value === '') delete i.vat; else i.vat = +e.target.value; o.onChange();
+      const row = e.target.closest('.line'); if (!row) return;
+      const i = d.items[+row.dataset.n]; if (!i) return;
+      if (e.target.classList.contains('m')) { if (e.target.checked) i.mat = true; else delete i.mat; o.onChange(); return; }
+      if (!e.target.classList.contains('v')) return;
+      if (e.target.value === '') delete i.vat; else i.vat = +e.target.value; o.onChange();
     });
     el.addEventListener('click', e => {
       const row = e.target.closest('.line');
       if (e.target.closest('[data-rm]') && row) { d.items.splice(+row.dataset.n, 1); if (!d.items.length && o.keepOne) d.items.push(o.fresh()); o.onChange(); o.redraw(); }
       if (e.target.id === 'addLine') { d.items.push(o.fresh()); o.onChange(); o.redraw(); }
       const put = lines => { if (d.items.length === 1 && !d.items[0].d && !(+d.items[0].price)) d.items.splice(0, 1); d.items.push(...lines); o.onChange(); o.redraw(); };
-      if (e.target.closest('#fromPrices')) UI.priceSheet(x => put([T.mkLine(x.name, 1, x.unit, T.sell(x), x.vat)]));
+      if (e.target.closest('#fromPrices')) UI.priceSheet(x => { const l = T.mkLine(x.name, 1, x.unit, T.sell(x), x.vat); if (x.cat !== 'labour') l.mat = true; put([l]); });
       if (e.target.closest('#addJob')) UI.jobSheet(lines => { put(lines); UI.toast(`Added ${lines.length} line${lines.length === 1 ? '' : 's'}`); });
       if (e.target.id === 'savePrices') { const r = T.priceSave(d.items); UI.toast(r.added || r.updated ? `Saved to my prices: ${r.added} new, ${r.updated} updated` : 'Name a line and give it a price to save it.'); }
     });

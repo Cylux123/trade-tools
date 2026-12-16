@@ -43,14 +43,15 @@ const sync = () => { T.save(); T.syncJob(job); };
 function docHTML() {
   const from = [pr.business || pr.name, pr.business && pr.name, pr.address, pr.phone, pr.email, pr.vatNo && 'VAT no. ' + pr.vatNo].filter(Boolean);
   const c = inv.customer || {}, st = T.invStatus(inv), paid = T.invPaid(inv), bal = T.invBalance(inv);
-  const quote = inv.quoteId && T.quote(inv.quoteId);
+  const quote = inv.quoteId && T.quote(inv.quoteId), tax = UI.taxRows(inv);
   return `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1c1915;line-height:1.45">
 <table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top">${UI.docBrand().logo}<div style="font-size:1.35em;font-weight:700">${esc(from[0] || 'Your business')}</div><div style="color:#6b6257;font-size:.9em">${from.slice(1).map(esc).join('<br>')}</div></td>
 <td style="vertical-align:top;text-align:right"><div style="font-size:1.6em;font-weight:700;color:${UI.docBrand().accent}">INVOICE</div><div>${esc(inv.number)}</div></td></tr></table>
 <div style="display:flex;flex-wrap:wrap;gap:12px 20px;margin:16px 0"><div style="flex:1 1 150px;min-width:0"><div style="color:#6b6257;font-size:.8em;text-transform:uppercase;letter-spacing:.06em">Invoice to</div><b>${esc(c.name || 'Customer')}</b><div style="font-size:.95em">${[c.address, c.phone, c.email].filter(Boolean).map(esc).join('<br>')}</div></div>
 <div style="margin-left:auto;text-align:right;font-size:.95em"><span style="white-space:nowrap">Date: ${esc(T.day(inv.sent || inv.created))}</span><br><span style="white-space:nowrap">Payment due: <b>${esc(T.day(inv.due))}</b></span>${inv.site ? '<br>Site: ' + esc(inv.site) : ''}</div></div>
 <div style="font-weight:700;margin-bottom:2px">${esc(inv.title)}</div><div style="color:#6b6257;margin-bottom:10px">${esc(inv.label)}${quote ? ' · quote ' + esc(quote.number) : ''}</div>
-${UI.docTable(inv, {bold: !paid, more: paid ? [['Paid so far', '−' + money(paid)], [st === 'Paid' ? 'Paid in full' : 'Balance due', money(Math.max(0, bal)), true]] : []})}
+${UI.docTable(inv, {bold: !paid && !tax.length, more: tax.concat(paid ? [['Paid so far', '−' + money(paid)], [st === 'Paid' ? 'Paid in full' : 'Balance due', money(Math.max(0, bal)), true]] : [])})}
+${UI.taxNote(inv) ? `<div style="margin-top:8px;font-size:.9em"><b>${esc(UI.taxNote(inv))}</b></div>` : ''}${pr.cisUtr && inv.cis != null ? `<div style="color:#6b6257;font-size:.85em;margin-top:4px">UTR ${esc(pr.cisUtr)}</div>` : ''}
 ${!inv.vatOn ? `<div style="color:#6b6257;font-size:.85em;margin-top:4px">${pr.vatNo ? '' : 'No VAT charged.'}</div>` : ''}
 ${inv.notes ? `<div style="margin-top:14px;white-space:pre-wrap">${esc(inv.notes)}</div>` : ''}
 ${st !== 'Paid' && pr.payInfo ? `<div style="margin-top:16px;padding:10px 12px;background:#f6efe1;border-radius:8px"><b>How to pay</b><div style="white-space:pre-wrap">${esc(pr.payInfo)}</div><div style="color:#6b6257;font-size:.85em;margin-top:4px">Please quote ${esc(inv.number)} as the reference.</div></div>` : ''}</div>`;
@@ -58,14 +59,14 @@ ${st !== 'Paid' && pr.payInfo ? `<div style="margin-top:16px;padding:10px 12px;b
 function textInvoice() {
   const paid = T.invPaid(inv);
   return [`${inv.number} · ${inv.title}`, inv.customer.name && `For ${inv.customer.name}`, inv.label, '', ...inv.items.map(i => UI.lineText(i)),
-    `Subtotal: ${money(inv.subtotal)}`, ...UI.vatText(inv), `Total: ${money(inv.total)}`, paid > 0 && `Paid so far: ${money(paid)}`, paid > 0 && `Balance due: ${money(T.invBalance(inv))}`,
+    `Subtotal: ${money(inv.subtotal)}`, ...UI.vatText(inv), `Total: ${money(inv.total)}`, ...UI.taxText(inv), paid > 0 && `Paid so far: ${money(paid)}`, paid > 0 && `Balance due: ${money(T.invBalance(inv))}`,
     '', `Payment due by ${T.day(inv.due)}.`, inv.notes, pr.payInfo && `\nHow to pay:\n${pr.payInfo}\nReference: ${inv.number}`].filter(x => x !== false && x != null && x !== '').join('\n');
 }
 const STYLE = {Paid: 'ok', Overdue: '', Draft: 'grey'};
 function head() {
   const st = T.invStatus(inv), bal = T.invBalance(inv);
   $('h').textContent = inv.number;
-  $('sub').textContent = `${st}${st === 'Overdue' ? ' by ' + T.daysLate(inv) + (T.daysLate(inv) === 1 ? ' day' : ' days') : ''} · ${st === 'Paid' ? money(inv.total) : money(bal) + ' to pay'}`;
+  $('sub').textContent = `${st}${st === 'Overdue' ? ' by ' + T.daysLate(inv) + (T.daysLate(inv) === 1 ? ' day' : ' days') : ''} · ${st === 'Paid' ? money(T.payable(inv)) : money(bal) + ' to pay'}`;
   $('warn').innerHTML = (pr.business || pr.name) && pr.payInfo ? '' : '<div class="jobbar noprint"><span>Add your business name and how you want to be paid, so it shows on the invoice.</span><a href="profile.html">Open Profile</a></div>';
   $('doc').innerHTML = docHTML();
   $('stBtns').innerHTML = `<button class="btn small ${inv.sent ? '' : 'main'}" data-st="${inv.sent ? 'draft' : 'sent'}" type="button">${inv.sent ? 'Back to draft' : 'Mark as sent'}</button>${inv.sent ? `<span class="muted">Sent ${esc(T.day(inv.sent))}</span>` : ''}`;
@@ -86,7 +87,7 @@ $('stBtns').addEventListener('click', e => {
 function drawPay(st, bal) {
   const ps = inv.payments;
   $('pay').innerHTML = `<div class="row between"><b style="font-size:20px">${st === 'Paid' ? 'Paid in full' : money(bal) + ' to pay'}</b>${st === 'Paid' ? '<span class="pill ok">Paid</span>' : `<span class="pill ${STYLE[st] || ''}">${st}</span>`}</div>
-<p class="muted" style="margin:2px 0 8px">${money(T.invPaid(inv))} received of ${money(inv.total)} · due ${esc(T.day(inv.due))}</p>
+<p class="muted" style="margin:2px 0 8px">${money(T.invPaid(inv))} received of ${money(T.payable(inv))} · due ${esc(T.day(inv.due))}</p>
 ${ps.map(p => `<div class="mrow" data-id="${esc(p.id)}"><div class="grow"><b>${money(p.amt)}</b><span class="muted">${esc(p.how)} · ${esc(T.day(p.at))}</span></div><button class="btn small danger" data-rmpay aria-label="Remove this payment">✕</button></div>`).join('')}
 ${st === 'Paid' ? '' : '<button class="btn main" id="addPay" type="button" style="margin-top:8px">Record a payment</button>'}${ps.length ? `<a class="btn" href="receipt.html?id=${encodeURIComponent(inv.id)}" style="margin-top:8px;display:flex;align-items:center;justify-content:center">${st === 'Paid' ? 'Receipt: paid in full' : 'Receipt for payments so far'}</a>` : ''}`;
 }
@@ -177,8 +178,18 @@ $('remind').addEventListener('click', e => { const b = e.target.closest('[data-t
 if (T.qs('chase') && inv.sent && T.invStatus(inv) !== 'Paid') { if (T.isPro()) openReminder(T.chaseTone(inv) === 'soon' ? 'friendly' : T.chaseTone(inv)); else TTUI.proSheet('Chase list', 'The chase list picks the right reminder for each late invoice and remembers when you last chased.'); }
 
 /* editing */
+function taxCard() {
+  if (!T.isPro()) return `<div class="card prolock" style="margin:0 0 12px"><div class="row between"><b>CIS and reverse charge</b><span class="pill pro">Pro</span></div><p class="muted" style="margin:6px 0 10px">Take off the CIS deduction from labour and add the reverse-charge wording for VAT-registered customers.</p><button class="btn" id="taxPro" type="button">See what Pro adds</button></div>`;
+  const on = inv.cis != null && inv.cis !== '', rate = on ? +inv.cis : '', ch = (v, l) => `<button type="button" class="chip" data-cis="${v}" aria-pressed="${on && rate === v}">${l}</button>`;
+  return `<div class="card" style="margin:0 0 12px"><b>Construction tax</b><p class="muted" style="margin:4px 0 8px;font-size:13px">A guide, not tax advice. Check with your accountant.</p>
+<div class="muted" style="margin-bottom:4px">CIS deduction taken by your contractor</div><div class="chips">${ch('none', 'None')}${ch(20, '20%')}${ch(30, '30%')}${ch(0, '0% (gross)')}</div>
+${on ? '<p class="muted" style="margin:8px 0 0;font-size:13px">Tick Materials on each line you bought. CIS comes off labour only, not materials or VAT.</p>' : ''}
+<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="rc"${inv.rc ? ' checked' : ''}> <span>Customer is a VAT-registered business (domestic reverse charge)</span></label>
+${inv.rc && !pr.vatNo ? '<p class="muted" style="margin:6px 0 0;font-size:13px">The reverse charge only applies if you are VAT registered. Add your VAT number in Profile.</p>' : ''}${inv.rc && !inv.vatOn ? '<p class="muted" style="margin:6px 0 0;font-size:13px">Choose a VAT rate above so the VAT is shown on the invoice.</p>' : ''}</div>`;
+}
 function drawEdit() {
-  $('edit').innerHTML = UI.linesHTML(inv, {hint: 'A minus price takes money off.'}) + UI.vatSelect(inv, pr) + `
+  $('edit').innerHTML = UI.linesHTML(inv, {hint: 'A minus price takes money off.', mat: inv.cis != null && inv.cis !== ''}) + UI.vatSelect(inv, pr) + `
+${taxCard()}
 <label class="f">Payment due by<input id="due" type="date" value="${isoDay(inv.due)}"></label>
 <label class="f" style="margin:0">Note on the invoice<textarea id="notes" placeholder="Anything the customer should know">${esc(inv.notes)}</textarea></label>`;
 }
@@ -189,7 +200,16 @@ $('edit').addEventListener('input', e => {
   if (e.target.id === 'notes') { inv.notes = e.target.value; T.save(); head(); }
   else if (e.target.id === 'due' && e.target.value) { inv.due = T.endOfDay(new Date(e.target.value + 'T12:00:00').getTime()); inv.dueEdited = true; sync(); head(); }
 });
-$('edit').addEventListener('change', e => { if (e.target.id === 'vatSel') { UI.vatSet(inv, e.target.value); recalc(); drawEdit(); } });
+$('edit').addEventListener('change', e => {
+  if (e.target.id === 'vatSel') { UI.vatSet(inv, e.target.value); recalc(); drawEdit(); }
+  if (e.target.id === 'rc') { if (e.target.checked) inv.rc = true; else delete inv.rc; recalc(); drawEdit(); }
+});
+$('edit').addEventListener('click', e => {
+  if (e.target.id === 'taxPro') UI.proSheet('CIS and reverse charge', 'Take off the CIS deduction from labour and add the reverse-charge wording for VAT-registered customers.');
+  const b = e.target.closest('[data-cis]'); if (!b) return;
+  if (b.dataset.cis === 'none') delete inv.cis; else { inv.cis = +b.dataset.cis; if (pr.cisUtr == null) pr.cisUtr = ''; }
+  recalc(); drawEdit();
+});
 $('del').onclick = () => {
   if (!confirm(`Delete ${inv.number}${inv.payments.length ? ' and its recorded payments' : ''}? This can't be undone.`)) return;
   T.data().invoices = T.data().invoices.filter(x => x !== inv); sync();

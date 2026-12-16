@@ -290,3 +290,6 @@ dialog.sheet{max-height:92vh;overflow:auto}
 .prolock{border-style:dashed}
 .prow2{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:15px}.prow2.t{font-weight:700;border-top:1px solid var(--rule);margin-top:4px;padding-top:10px;font-size:17px}
 .good{color:var(--ok)}.bad{color:var(--bad)}
+
+.matbox{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--font,system-ui);color:var(--muted,#6b6257)}
+.matbox input{width:20px;height:20px}

@@ -142,3 +142,11 @@ Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.
 - Insights: win rate, average accepted quote, invoiced in last 12 months, owed and late, average days to be paid, top five customers. Pro only.
 - Tests: scripts e2e_pro3 (25 checks) outside the repo.
 - Not verified: a real iPhone.
+
+## CIS and reverse charge (16 Dec 2026, Pro)
+- Invoice: optional `cis` (0, 20, 30) and `rc` (reverse charge). Lines can be flagged `mat` (materials). `T.cisCalc` takes the rate off labour only (subtotal minus materials), not VAT. `T.payable` = total, less the VAT when reverse charge is on, less the CIS deduction; balance, status, receipts and chase use it.
+- Profile: "I work as a CIS subcontractor", usual rate and optional UTR. New invoices start with that rate. Deposit and stage invoices keep the quote's labour/materials share so deductions add up across invoices.
+- Sources: gov.uk CIS contractor guidance (20%/30%/0%, labour only); HMRC VAT reverse charge manual VATREVCON37100 (invoice must say reverse charge; VAT Act 1994 s.55A wording accepted).
+- Not covered: monthly CIS statements, filing with HMRC, checking whether work falls within CIS or the reverse charge. The app says to check with an accountant.
+- A HMRC letter (Nov 2026) gives GBP 640 paid on a GBP 1,000 invoice with GBP 200 materials at 20%; that looks inconsistent with the rule that materials are paid in full (we pay 840). Worth confirming with an accountant before relying on the wording.
+- Tests: e2e_cis (26 checks) outside the repo.

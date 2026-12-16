@@ -110,9 +110,16 @@
     endOfDay,
     /* Invoices: what has been paid, what is left, and one status word worked out from those and the due date. */
     invPaid: i => p2((i.payments || []).reduce((t, x) => t + (+x.amt || 0), 0)),
-    invBalance: i => p2(i.total - T.invPaid(i)),
+    /* Construction tax. CIS is taken from labour only (not materials or VAT). With the domestic reverse charge the customer pays the VAT to HMRC, not to you. */
+    cisCalc(i) {
+      const mats = p2((i.items || []).filter(l => l.mat).reduce((t, l) => t + T.lineAmt(l), 0)), labour = p2(Math.max(0, (+i.subtotal || 0) - mats));
+      const rate = i.cis == null || i.cis === '' ? null : +i.cis;
+      return {rate, labour, materials: Math.min(mats, p2(+i.subtotal || 0)), deduction: rate ? p2(labour * rate / 100) : 0};
+    },
+    payable: i => p2(i.total - (i.rc ? (+i.vat || 0) : 0) - T.cisCalc(i).deduction),
+    invBalance: i => p2(T.payable(i) - T.invPaid(i)),
     invStatus(i) {
-      if (i.total > 0 && T.invBalance(i) <= 0.004) return 'Paid';
+      if (T.payable(i) > 0 && T.invBalance(i) <= 0.004) return 'Paid';
       if (!i.sent) return 'Draft';
       if (Date.now() > i.due) return 'Overdue';
       return T.invPaid(i) > 0 ? 'Part paid' : 'Sent';

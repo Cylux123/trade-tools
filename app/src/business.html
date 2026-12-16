@@ -46,7 +46,7 @@ const rank = i => ({Overdue: 0, 'Part paid': 1, Sent: 1, Draft: 2, Paid: 3}[T.in
 const invs = d.invoices.slice().sort((a, b) => rank(a) - rank(b) || a.due - b.due);
 $('iempty').hidden = invs.length > 0;
 $('ilist').innerHTML = invs.map(i => { const st = T.invStatus(i), j = T.job(i.jobId);
-  return `<a class="card link" href="invoice.html?id=${encodeURIComponent(i.id)}"><div class="row between"><b>${esc(i.number)} · ${esc(i.customer.name || i.title)}</b><span class="pill ${st === 'Paid' ? 'ok' : st === 'Draft' ? 'grey' : ''}">${st === 'Overdue' ? 'Overdue ' + T.daysLate(i) + 'd' : st}</span></div><div class="muted">${st === 'Paid' ? T.gbp(i.total) + ' paid' : T.gbp(T.invBalance(i)) + ' to pay · due ' + T.short(i.due)} · ${esc(i.label)}</div></a>`; }).join('');
+  return `<a class="card link" href="invoice.html?id=${encodeURIComponent(i.id)}"><div class="row between"><b>${esc(i.number)} · ${esc(i.customer.name || i.title)}</b><span class="pill ${st === 'Paid' ? 'ok' : st === 'Draft' ? 'grey' : ''}">${st === 'Overdue' ? 'Overdue ' + T.daysLate(i) + 'd' : st}</span></div><div class="muted">${st === 'Paid' ? T.gbp(T.payable(i)) + ' paid' : T.gbp(T.invBalance(i)) + ' to pay · due ' + T.short(i.due)} · ${esc(i.label)}</div></a>`; }).join('');
 $('cc').textContent = d.customers.length === 1 ? '1 customer' : d.customers.length + ' customers';
 $('empty').hidden = d.quotes.length > 0;
 $('list').innerHTML = d.quotes.map(q => { const late = ['Draft', 'Sent'].includes(q.status) && Date.now() > q.expires;
