@@ -150,3 +150,11 @@ Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.
 - Not covered: monthly CIS statements, filing with HMRC, checking whether work falls within CIS or the reverse charge. The app says to check with an accountant.
 - A HMRC letter (Nov 2026) gives GBP 640 paid on a GBP 1,000 invoice with GBP 200 materials at 20%; that looks inconsistent with the rule that materials are paid in full (we pay 840). Worth confirming with an accountant before relying on the wording.
 - Tests: e2e_cis (26 checks) outside the repo.
+
+## Quarterly summary (16 Dec 2026, Pro)
+- `quarterly.html`: for each tax-year quarter (6 Apr-5 Jul, 6 Jul-5 Oct, 6 Oct-5 Jan, 6 Jan-5 Apr): income received before VAT, CIS taken off, costs by kind (expenses, mileage, job costs) and profit; CSV and text summary per quarter. `T.quarters`, `T.periodSummary`.
+- Cash basis: payments counted when recorded, income = payment x subtotal / amount payable, so VAT is excluded and CIS is shown separately.
+- Does not send anything to HMRC (needs recognised software and a server). Wording says so.
+- Verified source: first quarter 6 Apr-5 Jul 2026 due 7 Aug 2026 (ICAEW). Later deadlines follow the 7th of the following month pattern; not separately verified. Thresholds: GBP 50,000 from Apr 2026, 30,000 Apr 2027, 20,000 Apr 2028 (gov.uk).
+- Not covered: calendar-quarter election, accruals basis, VAT-inclusive cost entry.
+- Tests: e2e_qtr (12 checks) outside the repo.

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quarterly summary · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" href="business.html">‹ Business</a><h1>Quarterly summary</h1><p>Income and costs for each quarter, ready for your accountant or tax software.</p></header>
+<main>
+<div class="card" id="lock" hidden></div>
+<div id="wrap" hidden>
+<div class="chips" id="yrs" role="radiogroup" aria-label="Tax year"></div>
+<div id="qs" style="margin-top:12px"></div>
+<h2>Making Tax Digital</h2>
+<div class="card" id="mtd"></div>
+</div>
+</main></div>
+<script src="app.js"></script>
+<script>
+const T = TT, UI = TTUI, $ = id => document.getElementById(id), esc = T.esc, g = T.gbp;
+if (!T.isPro()) { $('lock').hidden = false; $('lock').innerHTML = '<b>Quarterly summary</b> <span class="pill pro">Pro</span><p class="muted">Income, costs and CIS for each tax-year quarter, with a CSV to send to your accountant or paste into your tax software.</p><a class="btn" href="pro.html?from=quarterly.html">See what Pro adds</a>'; }
+else { $('wrap').hidden = false; start(); }
+function start() {
+  let ty = T.taxYear();
+  const years = () => { const now = T.taxYear(); return [now, T.taxYear(now.start - 864e5)]; };
+  function draw() {
+    $('yrs').innerHTML = years().map(y => `<button class="chip" type="button" role="radio" data-y="${y.start}" aria-pressed="${y.start === ty.start}" aria-checked="${y.start === ty.start}">${y.label}</button>`).join('');
+    const now = Date.now(), qs = T.quarters(ty), whole = T.periodSummary(ty.start, ty.end);
+    $('qs').innerHTML = qs.map(q => {
+      const s = T.periodSummary(q.start, q.end), future = q.start > now, label = `${T.short(q.start)} to ${T.short(q.end - 864e5)}`;
+      return `<div class="card"><div class="row between"><b>Quarter ${q.n}</b><span class="muted">${label}</span></div>${future ? '<p class="muted" style="margin:8px 0 0">Not started yet.</p>' : `
+<div class="prow2"><span>Income received, before VAT</span><b>${g(s.income)}</b></div>
+${s.cis ? `<div class="prow2 muted" style="padding-top:0"><span>· of which CIS taken off</span><span>${g(s.cis)}</span></div>` : ''}
+${Object.keys(s.by).map(k => `<div class="prow2 muted" style="padding-top:0"><span>· ${esc(k)}</span><span>${g(s.by[k])}</span></div>`).join('')}
+<div class="prow2"><span>Costs</span><b>${g(s.expenses)}</b></div>
+<div class="prow2 t"><span>Profit</span><b>${g(s.profit)}</b></div>
+<p class="muted" style="margin:6px 0 8px;font-size:13px">${now > q.end ? 'Update due by' : 'Due by'} ${T.day(q.due)}</p>
+<div class="row"><button class="btn small" data-csv="${q.n}" type="button">CSV</button><button class="btn small" data-txt="${q.n}" type="button">${T.native ? 'Share' : 'Copy'} summary</button></div>`}</div>`;
+    }).join('') + `<div class="card"><div class="row between"><b>Whole year ${ty.label}</b></div><div class="prow2"><span>Income received</span><b>${g(whole.income)}</b></div><div class="prow2"><span>Costs</span><b>${g(whole.expenses)}</b></div><div class="prow2 t"><span>Profit</span><b>${g(whole.profit)}</b></div></div>`;
+    $('mtd').innerHTML = `<p style="margin:0 0 8px">From 6 April 2026, sole traders and landlords with income over £50,000 must use Making Tax Digital for Income Tax, with the threshold falling to £30,000 on 6 April 2027 and £20,000 on 6 April 2028.</p>
+<p class="muted" style="margin:0 0 8px;font-size:13px">This page does not send anything to HMRC. That needs HMRC-recognised software. It gives you the quarterly totals from the jobs, payments and costs you entered here.</p>
+<p class="muted" style="margin:0;font-size:13px">Counted as cash received (when the payment was recorded), without VAT. Costs are as you typed them. Check your accounting basis and quarter dates with your accountant. It is not tax advice.</p>`;
+  }
+  const name = n => `trade-tools-${ty.label.replace('/', '-')}-Q${n}`;
+  const lines = n => { const q = T.quarters(ty)[n - 1], s = T.periodSummary(q.start, q.end); return {q, s, rows: [['Quarter', `${n} (${T.short(q.start)} to ${T.short(q.end - 864e5)} ${new Date(q.end - 864e5).getFullYear()})`], ['Income received before VAT', s.income.toFixed(2)], ['CIS deducted by contractors', s.cis.toFixed(2)]].concat(Object.keys(s.by).map(k => ['Costs: ' + k, s.by[k].toFixed(2)]), [['Total costs', s.expenses.toFixed(2)], ['Profit', s.profit.toFixed(2)]])}; };
+  $('qs').addEventListener('click', async e => {
+    const c = e.target.closest('[data-csv]'), t = e.target.closest('[data-txt]'); if (!c && !t) return;
+    const n = +(c || t).dataset[c ? 'csv' : 'txt'], {rows} = lines(n);
+    const text = c ? rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n') : rows.map(r => r.join(': ')).join('\n');
+    if (T.native) { try { await T.plug('Share').share({title: name(n), text}); } catch (err) {} return; }
+    if (c) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'text/csv'})); a.download = name(n) + '.csv'; a.click(); }
+    else { try { await navigator.clipboard.writeText(text); UI.toast('Summary copied'); } catch (err) { UI.toast('Copy blocked here'); } }
+  });
+  $('yrs').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; ty = years().find(y => y.start === +b.dataset.y); draw(); });
+  draw();
+}
+</script>
+</body>
+</html>

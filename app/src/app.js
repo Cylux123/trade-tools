@@ -110,7 +110,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html', 'calc.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html', 'proof.html': 'jobs.html', 'expenses.html': 'business.html', 'insights.html': 'business.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html', 'proof.html': 'jobs.html', 'expenses.html': 'business.html', 'insights.html': 'business.html', 'quarterly.html': 'business.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html', 'calc.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -880,6 +880,18 @@ ${q ? '<button class="btn" id="iplan" type="button" style="margin-top:8px;width:
   };
   /* mileage: simplified expenses for cars and vans, per HMRC (gov.uk/simpler-income-tax-simplified-expenses/vehicles) */
   T.MILE = {first: 0.55, firstBefore: 0.45, over: 0.25, limit: 10000, change: new Date(2026, 3, 6).getTime()};
+  /* The four standard quarters of a tax year (6 Apr to 5 Jul, 6 Jul to 5 Oct, 6 Oct to 5 Jan, 6 Jan to 5 Apr), with the deadline the 7th of the month after. */
+  T.quarters = y => { const sy = new Date(y.start).getFullYear(), mk = (a, b, due, n) => ({n, start: new Date(a[0], a[1], a[2]).getTime(), end: new Date(b[0], b[1], b[2]).getTime(), due: new Date(due[0], due[1], 7).getTime()});
+    return [mk([sy, 3, 6], [sy, 6, 6], [sy, 7], 1), mk([sy, 6, 6], [sy, 9, 6], [sy, 10], 2), mk([sy, 9, 6], [sy + 1, 0, 6], [sy + 1, 1], 3), mk([sy + 1, 0, 6], [sy + 1, 3, 6], [sy + 1, 4], 4)]; };
+  /* Money in and out for a period, as entered: payments counted when received, without VAT, with any CIS shown separately. */
+  T.periodSummary = (from, to) => {
+    const d = T.data(), ev = T.expValues(), inP = t => t >= from && t < to; let income = 0, cis = 0;
+    d.invoices.forEach(i => { const pay = T.payable(i); if (!(pay > 0)) return; (i.payments || []).filter(p => inP(p.at)).forEach(p => { income += p.amt * (+i.subtotal || 0) / pay; cis += p.amt * T.cisCalc(i).deduction / pay; }); });
+    const by = {}; T.expenses().filter(e => inP(e.at)).forEach(e => { by[e.kind] = p2((by[e.kind] || 0) + ev[e.id]); });
+    d.jobs.forEach(j => (j.costs || []).filter(c => inP(c.at)).forEach(c => { const k = 'Job costs'; by[k] = p2((by[k] || 0) + (+c.amt || 0)); }));
+    const exp = p2(Object.values(by).reduce((t, v) => t + v, 0));
+    return {income: p2(income), cis: p2(cis), by, expenses: exp, profit: p2(income - exp)};
+  };
   T.EXP_KINDS = ['Mileage', 'Materials', 'Fuel', 'Tools', 'Other'];
   /* what each expense is worth in pounds; mileage depends on miles already claimed in that tax year */
   T.expValues = () => {
