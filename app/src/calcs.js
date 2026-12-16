@@ -323,6 +323,197 @@
           buy: [{name: 'Fence panel', qty: panels, unit: 'each', key: 'fpanel', per: 1}, {name: 'Fence post', qty: posts, unit: '× ' + n2(plenM) + ' m', key: 'fpost', per: plenM}, {name: 'Gravel board 1.83 m', qty: panels, unit: 'each', key: 'gravelb', per: 1}],
           note: 'A single straight run. Add posts for corners and gates, and check the post size for the height. Concrete and fixings are not included.'
         };
+      }},
+
+    /* ============================================================== roofing */
+    {id: 'rooftiles', trade: 'Roofing', icon: 'loft', name: 'Roof tiles and battens', blurb: 'Tiles or slates, battens, membrane and ridge for a pitched roof',
+      inputs: [
+        num('W', 'Length of the roof along the eaves', 'mm', 8000), num('R', 'Rafter length, eaves to ridge', 'mm', 3500, {hint: 'Measured along the slope, not across the floor.'}),
+        num('S', 'Number of slopes', '', 2, {hint: '2 for a pitched roof, 1 for a lean-to.'}),
+        chips('type', 'Covering', [['conc', 'Concrete interlocking'], ['plain', 'Plain tile'], ['slate', 'Natural slate']], 'conc'),
+        num('ridge', 'Ridge length', 'mm', 8000, {hint: 'Leave at 0 if there is no ridge.'}), num('waste', 'Extra for cuts and breakages', '%', 5)
+      ],
+      run(v) {
+        const W = +v.W, R = +v.R, S = Math.max(1, Math.round(+v.S || 1)), ridge = Math.max(0, +v.ridge || 0), waste = Math.max(0, +v.waste || 0);
+        const bad = pos(W, 'the length of the roof') || pos(R, 'the rafter length');
+        if (bad) return {warn: bad};
+        const T = {conc: {gauge: 340, cover: 300, name: 'Concrete interlocking tile', key: 'rtile', note: 'about 340 mm gauge on a 300 mm cover width'},
+          plain: {gauge: 100, cover: 165, name: 'Plain tile 265 × 165', key: 'rplain', note: '100 mm gauge on a 165 mm cover width'},
+          slate: {gauge: 212, cover: 250, name: 'Natural slate 500 × 250', key: 'rslate', note: '212 mm gauge for a 75 mm head lap'}}[v.type] || {gauge: 340, cover: 300, name: 'Concrete interlocking tile', key: 'rtile', note: ''};
+        const area = W * R * S / 1e6, per = 1e6 / (T.gauge * T.cover), tiles = up(area * per * (1 + waste / 100));
+        const rows = up(R / T.gauge) + 1, batM = rows * S * W / 1000, battens = up(batM * 1.05), rolls = up(area * 1.1 / 50), ridges = ridge ? up(ridge / 450) : 0;
+        const buy = [{name: T.name, qty: tiles, unit: 'each', key: T.key, per: 1}, {name: 'Roofing batten 25 × 38', qty: battens, unit: 'm', key: 'bat2538', per: 1}, {name: 'Roofing membrane, 50 m roll', qty: rolls, unit: rolls === 1 ? 'roll' : 'rolls', key: 'rmem', per: 1}];
+        if (ridges) buy.push({name: 'Ridge tile', qty: ridges, unit: 'each', key: 'rridge', per: 1});
+        return {
+          head: [[tiles.toLocaleString('en-GB') + (v.type === 'slate' ? ' slates' : ' tiles'), 'with ' + waste + '% extra'], [n1(area) + ' m²', 'of roof']],
+          rows: [['Roof area', n2(area) + ' m²'], ['Covering per m²', n1(per)], ['Covering with ' + waste + '% extra', tiles.toLocaleString('en-GB')], ['Batten rows per slope', String(rows)], ['Battens, with 5% extra', battens + ' m'], ['Membrane, 50 m² rolls', String(rolls)], ['Ridge tiles, about 450 mm each', ridges ? String(ridges) : 'none']],
+          buy, note: 'Based on ' + T.note + '. Use the gauge and cover width on your tile or slate maker\'s data sheet, as they differ between makes. Hips, valleys, eaves, verges, fixings and vents are not included. Check on site.'
+        };
+      }},
+
+    {id: 'gutters', trade: 'Roofing', icon: 'pipe', name: 'Guttering', blurb: 'Gutter lengths, brackets, fittings and downpipes',
+      inputs: [
+        num('L', 'Total length of gutter', 'mm', 8000), num('runs', 'Separate runs', '', 2, {hint: 'Each run has two ends.'}), num('out', 'Outlets', '', 2, {hint: 'Where a downpipe starts.'}),
+        num('corners', 'Corners', '', 0), num('H', 'Height from the gutter to the ground', 'mm', 5000),
+        chips('len', 'Gutter length', [['4000', '4 m'], ['2000', '2 m']], '4000'), num('space', 'Bracket spacing', 'mm', 1000, {hint: 'Use the spacing in the maker\'s guide.'})
+      ],
+      run(v) {
+        const L = +v.L, runs = Math.max(1, Math.round(+v.runs || 1)), out = Math.max(0, Math.round(+v.out || 0)), corners = Math.max(0, Math.round(+v.corners || 0)), H = +v.H, len = +v.len || 4000, space = +v.space || 1000;
+        const bad = pos(L, 'the length of gutter') || pos(space, 'the bracket spacing');
+        if (bad) return {warn: bad};
+        const lengths = up(L / len), unions = Math.max(0, lengths - runs), stops = 2 * runs, brackets = up(L / space) + runs;
+        const pl = H > 0 ? up(H / 2500) * out : 0, clips = pl, shoes = out;
+        const buy = [{name: 'Gutter, ' + M(len), qty: lengths, unit: 'each', key: 'gutter', per: 1}, {name: 'Gutter bracket', qty: brackets, unit: 'each', key: 'gbracket', per: 1}, {name: 'Gutter union', qty: unions, unit: 'each', key: 'gunion', per: 1}, {name: 'Stop end', qty: stops, unit: 'each', key: 'gstop', per: 1}];
+        if (out) buy.push({name: 'Gutter outlet', qty: out, unit: 'each', key: 'goutlet', per: 1});
+        if (pl) buy.push({name: 'Downpipe, 2.5 m', qty: pl, unit: 'each', key: 'gpipe', per: 1}, {name: 'Pipe clip', qty: clips, unit: 'each', key: 'gclip', per: 1});
+        return {
+          head: [[lengths + (lengths === 1 ? ' length' : ' lengths'), 'of ' + M(len)], [brackets + ' brackets', 'every ' + n2(space / 1000) + ' m']],
+          rows: [['Gutter lengths', String(lengths)], ['Brackets', String(brackets)], ['Unions', String(unions)], ['Stop ends', String(stops)], ['Outlets', String(out)], ['Corners', String(corners) + (corners ? ' (buy to match your gutter)' : '')], ['Downpipe lengths, 2.5 m', String(pl)], ['Pipe clips', String(clips)]],
+          buy, note: 'Check the gutter size against the roof area using the maker\'s guide, and set the gutter to fall towards the outlet. Offsets, shoes, branches and stop ends that an outlet replaces are not worked out. Check on site.'
+        };
+      }},
+
+    /* ============================================================== flooring */
+    {id: 'laminate', trade: 'Flooring', icon: 'floor', name: 'Laminate and wood floor', blurb: 'Packs, underlay and beading for a room',
+      inputs: [
+        num('L', 'Room length', 'mm', 4000), num('W', 'Room width', 'mm', 3500),
+        num('pack', 'One pack covers', 'm²', 2.2, {step: 0.01, hint: 'On the pack.'}), num('waste', 'Extra for cuts', '%', 10, {hint: 'About 10% laid straight and 15% on a diagonal.'}),
+        num('roll', 'One underlay roll covers', 'm²', 15), num('doors', 'Door thresholds', '', 1)
+      ],
+      run(v) {
+        const L = +v.L, W = +v.W, pack = +v.pack, waste = Math.max(0, +v.waste || 0), roll = +v.roll, doors = Math.max(0, Math.round(+v.doors || 0));
+        const bad = pos(L, 'the room length') || pos(W, 'the room width') || pos(pack, 'what one pack covers') || pos(roll, 'what one underlay roll covers');
+        if (bad) return {warn: bad};
+        const area = L * W / 1e6, packs = up(area * (1 + waste / 100) / pack), rolls = up(area * 1.05 / roll), per = 2 * (L + W) / 1000, bead = up(per * 1.05);
+        const buy = [{name: 'Laminate flooring', qty: packs, unit: packs === 1 ? 'pack' : 'packs', key: 'lam8', per: pack}, {name: 'Underlay, ' + n1(roll) + ' m² roll', qty: rolls, unit: rolls === 1 ? 'roll' : 'rolls', key: 'under', per: 1}, {name: 'Scotia or beading', qty: bead, unit: 'm', key: 'scotia', per: 1}];
+        if (doors) buy.push({name: 'Threshold bar', qty: doors, unit: 'each', key: 'thresh', per: 1});
+        return {
+          head: [[packs + (packs === 1 ? ' pack' : ' packs'), n1(pack) + ' m² each'], [n1(area) + ' m²', 'floor area']],
+          rows: [['Floor area', n2(area) + ' m²'], ['With ' + waste + '% extra', n2(area * (1 + waste / 100)) + ' m²'], ['Packs', String(packs)], ['Underlay rolls', String(rolls)], ['Beading round the edge', n1(per) + ' m, buy ' + bead + ' m'], ['Thresholds', String(doors)]],
+          buy, note: 'Leave the expansion gap the maker asks for round the edge and under door frames. Rooms with cupboards, bays or stairs need more. Check on site.'
+        };
+      }},
+
+    {id: 'carpet', trade: 'Flooring', icon: 'floor', name: 'Carpet and vinyl', blurb: 'The shortest length off the roll, with seams, underlay and grippers',
+      inputs: [
+        num('L', 'Room length', 'mm', 4000), num('W', 'Room width', 'mm', 3500),
+        chips('roll', 'Roll width', [['4000', '4 m'], ['5000', '5 m'], ['3000', '3 m'], ['2000', '2 m']], '4000'), num('trim', 'Extra for trimming each piece', 'mm', 100), num('doors', 'Door bars', '', 1)
+      ],
+      run(v) {
+        const L = +v.L, W = +v.W, rw = +v.roll || 4000, trim = Math.max(0, +v.trim || 0), doors = Math.max(0, Math.round(+v.doors || 0));
+        const bad = pos(L, 'the room length') || pos(W, 'the room width');
+        if (bad) return {warn: bad};
+        const nA = up(W / rw), linA = nA * (L + trim), nB = up(L / rw), linB = nB * (W + trim);
+        const useA = linA < linB || (linA === linB && nA <= nB), n = useA ? nA : nB, lin = useA ? linA : linB, piece = useA ? L + trim : W + trim;
+        const area = L * W / 1e6, bought = lin * rw / 1e6, per = 2 * (L + W) / 1000, under = area * 1.05;
+        const buy = [{name: 'Carpet or vinyl, ' + M(rw) + ' wide', qty: +n2(bought), unit: 'm²', key: 'carpet', per: 1}, {name: 'Underlay', qty: +n2(under), unit: 'm²', key: 'cunder', per: 1}, {name: 'Gripper rod', qty: up(per), unit: 'm', key: 'gripper', per: 1}];
+        if (doors) buy.push({name: 'Door bar', qty: doors, unit: 'each', key: 'thresh', per: 1});
+        return {
+          head: [[M(lin), 'off the roll'], [(n - 1) + (n === 2 ? ' seam' : ' seams'), n + (n === 1 ? ' piece' : ' pieces')]],
+          rows: [['Pieces', n + ' × ' + M(piece) + (useA ? ', running along the length' : ', running along the width')], ['Length off the roll', M(lin)], ['Area bought', n2(bought) + ' m²'], ['Room area', n2(area) + ' m²'], ['Waste', n1((bought - area) / bought * 100) + '%'], ['Underlay, with 5% extra', n2(under) + ' m²'], ['Gripper round the edge', n1(per) + ' m'], ['Door bars', String(doors)]],
+          buy, note: 'Both directions are worked out and the shorter one is shown. Carpet has a pile direction, so every piece must run the same way. Patterned carpet needs extra to match. Check on site.'
+        };
+      }},
+
+    {id: 'slc', trade: 'Flooring', icon: 'bucket', name: 'Levelling compound', blurb: 'Bags of self-levelling compound for a floor',
+      inputs: [
+        num('A', 'Floor area', 'm²', 12), num('depth', 'Average depth', 'mm', 3), num('yield', 'kg per m² for each mm of depth', 'kg', 1.7, {step: 0.1, hint: 'Check the bag. Most are about 1.6 to 1.8.'}),
+        num('bag', 'Bag size', 'kg', 20), num('waste', 'Extra for uneven floors', '%', 5)
+      ],
+      run(v) {
+        const A = +v.A, d = +v.depth, y = +v.yield, bag = +v.bag, waste = Math.max(0, +v.waste || 0);
+        const bad = pos(A, 'the floor area') || pos(d, 'the depth') || pos(y, 'the kg per m² for each mm') || pos(bag, 'the bag size');
+        if (bad) return {warn: bad};
+        const kg = A * d * y * (1 + waste / 100), bags = up(kg / bag);
+        return {
+          head: [[bags + (bags === 1 ? ' bag' : ' bags'), n1(bag) + ' kg each'], [n1(kg) + ' kg', 'needed']],
+          rows: [['Floor area', n2(A) + ' m²'], ['Depth', n1(d) + ' mm'], ['Compound needed, with ' + waste + '% extra', n1(kg) + ' kg'], ['Bags', String(bags)]],
+          buy: [{name: 'Self-levelling compound, ' + n1(bag) + ' kg', qty: bags, unit: bags === 1 ? 'bag' : 'bags', key: 'slc', per: 1}],
+          note: 'Prime the floor first and seal gaps and the edges. Each product has a minimum and a maximum depth in one pour: check the bag. Use the lowest and highest points of the floor, not just the average, to judge the depth.'
+        };
+      }},
+
+    /* ============================================================== groundworks */
+    {id: 'trench', trade: 'Groundworks', icon: 'skip', name: 'Trench, concrete and spoil', blurb: 'Digging, ready-mix concrete and how much to take away',
+      inputs: [
+        num('L', 'Length of trench', 'mm', 12000), num('Wd', 'Width of trench', 'mm', 600), num('D', 'Depth of trench', 'mm', 1000), num('F', 'Depth of concrete', 'mm', 300),
+        num('bulk', 'Extra when dug out', '%', 30, {hint: 'Dug soil takes up more room. Clay is often 30% or more.'}), num('waste', 'Extra concrete for uneven ground', '%', 10),
+        num('load', 'Skip or load size', 'm³', 4.6, {step: 0.1, hint: 'A 6 yard skip holds about 4.6 m³.'})
+      ],
+      run(v) {
+        const L = +v.L, Wd = +v.Wd, D = +v.D, F = +v.F, bulk = Math.max(0, +v.bulk || 0), waste = Math.max(0, +v.waste || 0), load = +v.load;
+        const bad = pos(L, 'the length of the trench') || pos(Wd, 'the width') || pos(D, 'the depth') || pos(load, 'the skip or load size');
+        if (bad) return {warn: bad};
+        if (F > D) return {warn: 'The concrete cannot be deeper than the trench. Check the depths.'};
+        const dig = L * Wd * D / 1e9, conc = L * Wd * Math.max(0, F) / 1e9 * (1 + waste / 100), spoil = dig * (1 + bulk / 100), loads = up(spoil / load);
+        return {
+          head: [[n2(conc) + ' m³', 'ready-mix concrete'], [loads + (loads === 1 ? ' load' : ' loads'), 'to take away']],
+          rows: [['Digging', n2(dig) + ' m³'], ['Soil once dug, with ' + bulk + '% extra', n2(spoil) + ' m³'], ['Loads of ' + n1(load) + ' m³', String(loads)], ['Concrete, with ' + waste + '% extra', n2(conc) + ' m³']],
+          buy: [{name: 'Ready-mix concrete', qty: +n2(conc), unit: 'm³', key: 'rmix', per: 1}, {name: 'Skip or muck away, ' + n1(load) + ' m³', qty: loads, unit: loads === 1 ? 'load' : 'loads', key: 'skip', per: 1}],
+          note: 'All the soil is counted as taken away: take off anything you will reuse. Depth and width of foundations depend on the ground and the design, so follow the drawings and building control, not this page. Check for services before digging.'
+        };
+      }},
+
+    {id: 'drain', trade: 'Groundworks', icon: 'pipe', name: 'Drain run', blurb: 'Pipes, fittings, gravel bed and the drop over the run',
+      inputs: [
+        num('L', 'Length of drain', 'mm', 12000), num('fall', 'Fall, 1 in', '', 40, {hint: 'A fall of 1 in 40 drops 25 mm every metre.'}),
+        chips('dia', 'Pipe size', [['100', '100 mm'], ['150', '150 mm']], '100'), chips('plen', 'Pipe length', [['3000', '3 m'], ['6000', '6 m']], '3000'),
+        num('tw', 'Width of trench', 'mm', 600), num('bed', 'Gravel under the pipe', 'mm', 100), num('cover', 'Gravel over the pipe', 'mm', 150), num('bends', 'Bends', '', 2)
+      ],
+      run(v) {
+        const L = +v.L, fall = +v.fall, dia = +v.dia || 100, plen = +v.plen || 3000, tw = +v.tw, bed = Math.max(0, +v.bed || 0), cover = Math.max(0, +v.cover || 0), bends = Math.max(0, Math.round(+v.bends || 0));
+        const bad = pos(L, 'the length of the drain') || pos(fall, 'the fall (for example 40)') || pos(tw, 'the width of the trench');
+        if (bad) return {warn: bad};
+        if (tw < dia + 100) return {warn: 'The trench is too narrow for the pipe. Check the width.'};
+        const drop = L / fall, pipes = up(L / plen), coup = Math.max(0, pipes - 1), vol = Math.max(0, tw * (bed + dia + cover) * L / 1e9 - Math.PI / 4 * dia * dia * L / 1e9);
+        const buy = [{name: 'Drain pipe ' + dia + ' mm × ' + M(plen), qty: pipes, unit: 'each', key: dia === 100 && plen === 3000 ? 'dpipe' : undefined, per: 1}, {name: 'Drain coupler', qty: coup, unit: 'each', key: dia === 100 ? 'dcoup' : undefined, per: 1}];
+        if (bends) buy.push({name: 'Drain bend', qty: bends, unit: 'each', key: dia === 100 ? 'dbend' : undefined, per: 1});
+        buy.push({name: 'Pea gravel or drainage stone', qty: +n2(vol), unit: 'm³', key: 'pea', per: 1});
+        return {
+          head: [[pipes + (pipes === 1 ? ' pipe' : ' pipes'), dia + ' mm × ' + M(plen)], [n1(drop) + ' mm', 'drop over the run']],
+          rows: [['Pipes', String(pipes)], ['Couplers', String(coup)], ['Bends', String(bends)], ['Fall, 1 in ' + n1(fall), n1(drop) + ' mm lower at the far end'], ['Gravel bed and surround', n2(vol) + ' m³ (about ' + n2(vol * 1.8) + ' tonnes)']],
+          buy, note: 'Foul and surface water drains have rules for the fall, the cover, access points and the bedding: check Approved Document H and ask building control before you dig. Manholes, inspection chambers and connections are not included.'
+        };
+      }},
+
+    /* ============================================================== insulation */
+    {id: 'loft', trade: 'Insulation', icon: 'insul', name: 'Loft insulation', blurb: 'Rolls to bring a loft up to the depth you want',
+      inputs: [
+        num('A', 'Loft floor area', 'm²', 40), num('have', 'Insulation there now', 'mm', 100, {hint: 'Enter 0 for an empty loft.'}), num('want', 'Depth you want', 'mm', 270, {hint: '270 mm of mineral wool is a common target. Check the current regulations for your job.'}),
+        chips('t', 'Roll thickness', [['100', '100 mm'], ['150', '150 mm'], ['170', '170 mm'], ['200', '200 mm']], '170'), num('cover', 'One roll covers', 'm²', 6, {step: 0.1, hint: 'On the label. Thicker rolls cover less.'}), num('waste', 'Extra for cuts', '%', 5)
+      ],
+      run(v) {
+        const A = +v.A, have = Math.max(0, +v.have || 0), want = +v.want, t = +v.t || 170, cover = +v.cover, waste = Math.max(0, +v.waste || 0);
+        const bad = pos(A, 'the loft area') || pos(want, 'the depth you want') || pos(cover, 'what one roll covers');
+        if (bad) return {warn: bad};
+        const need = want - have;
+        if (need <= 0) return {warn: 'There is already ' + n1(have) + ' mm, which is at least the depth you want.'};
+        const layers = up(need / t), per = up(A * (1 + waste / 100) / cover), rolls = layers * per, done = have + layers * t;
+        return {
+          head: [[rolls + (rolls === 1 ? ' roll' : ' rolls'), t + ' mm thick'], [n1(done) + ' mm', 'depth when finished']],
+          rows: [['Depth to add', n1(need) + ' mm'], ['Layers of ' + t + ' mm', String(layers)], ['Rolls for each layer', String(per)], ['Rolls in all', String(rolls)], ['Depth when finished', n1(done) + ' mm']],
+          buy: [{name: 'Loft insulation roll ' + t + ' mm', qty: rolls, unit: rolls === 1 ? 'roll' : 'rolls', key: t === 100 ? 'loft100' : t === 170 ? 'loft170' : undefined, per: 1}],
+          note: 'Lay a first layer between the joists and a second across them. Keep the eaves clear for air, do not cover recessed lights or cables that get warm, and leave a way to walk to the tank. Check on site.'
+        };
+      }},
+
+    {id: 'pir', trade: 'Insulation', icon: 'board', name: 'Rigid insulation boards', blurb: 'PIR boards, tape and fixings for walls, floors or roofs',
+      inputs: [
+        num('A', 'Area to cover', 'm²', 30), chips('size', 'Board size', [['2400x1200', '2400 × 1200'], ['1200x1200', '1200 × 1200'], ['1200x600', '1200 × 600']], '2400x1200'),
+        chips('th', 'Board thickness', [['50', '50 mm'], ['100', '100 mm']], '50'), num('waste', 'Extra for cuts', '%', 10), num('fix', 'Fixings per m²', '', 6, {hint: 'Follow the maker\'s fixing pattern.'})
+      ],
+      run(v) {
+        const A = +v.A, waste = Math.max(0, +v.waste || 0), fix = Math.max(0, +v.fix || 0), th = +v.th || 50;
+        const bad = pos(A, 'the area');
+        if (bad) return {warn: bad};
+        const [bw, bh] = String(v.size || '2400x1200').split('x').map(Number), ba = bw * bh / 1e6, boards = up(A * (1 + waste / 100) / ba), tapeM = A * 1.25, tape = up(tapeM / 50), fixings = up(A * fix);
+        const std = bw === 2400 && bh === 1200;
+        return {
+          head: [[boards + (boards === 1 ? ' board' : ' boards'), bw + ' × ' + bh + ', ' + th + ' mm'], [n1(A) + ' m²', 'to cover']],
+          rows: [['Board area', n2(ba) + ' m²'], ['Boards with ' + waste + '% extra', String(boards)], ['Foil tape for the joints', tape + (tape === 1 ? ' roll' : ' rolls') + ' of 50 m'], ['Fixings', fixings.toLocaleString('en-GB')]],
+          buy: [{name: 'PIR board ' + th + ' mm ' + bw + ' × ' + bh, qty: boards, unit: 'sheet', key: std ? (th === 50 ? 'pir50' : 'pir100') : undefined, per: 1}, {name: 'Foil tape, 50 m roll', qty: tape, unit: tape === 1 ? 'roll' : 'rolls', key: 'foil', per: 1}],
+          note: 'The thickness needed for a wall, floor or roof comes from the design and the regulations, not from this page. Stagger the joints, tape them, and follow the maker\'s guide for fixings and fire safety. Check on site.'
+        };
       }}
   ];
 

@@ -161,3 +161,9 @@ Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.
 
 ## Security and legal pass (16 Dec 2026)
 See `docs/SECURITY.md` and `docs/LEGAL.md`. Added: content security policy, self-hosted website fonts, PIN lock, hostile-input test (e2e_sec, 27 checks), lock tests (e2e_lock, 17), terms page, rewritten privacy policy, Apple privacy manifest, read-only workflow permissions.
+
+## More trades (16 Dec 2026)
+- Four new trades, nine calculators in `app/src/calcs.js`: Roofing (tiles/slates and battens, guttering), Flooring (laminate, carpet and vinyl by roll width, levelling compound), Groundworks (trench, concrete and spoil, drain run), Insulation (loft rolls, rigid boards).
+- Price-book rows added to `T.STARTER` only (not `T.CORE`), in new sub-categories: Carpet and vinyl, Levelling, Roofing and guttering, Groundworks and drainage.
+- Risks: gauges, cover widths, coverage per bag and fixing rates are typical values, shown as inputs the user can change from the maker's data sheet. Drain falls, foundation depths and insulation thickness depend on regulations and design (Approved Document H, building control): each note says so. Glazing, electrical and plumbing left out on safety grounds.
+- Tests: `e2e_trades` (14), `e2e_calc` counts updated (9 trade groups, 24 cards). `e2e_account` and `e2e_pro` need a `TT_NO_CSP=1` build because they call the mock sign-in server.

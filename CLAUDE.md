@@ -3,7 +3,7 @@
 Tools and website for UK builders and carpenters, built and run by Claude for the owner (GitHub: Cylux123).
 
 ## The business
-- Audience: UK builders and carpenters first. The owner asked for more trades on 15 Dec 2026, so quantity calculators now also cover tiling, decorating, plastering and landscaping. Electrical and plumbing are deliberately left out for now (regulated work: safety sizing needs a proper design).
+- Audience: UK builders and carpenters first. The owner asked for more trades on 15 Dec 2026, so quantity calculators now also cover tiling, decorating, plastering and landscaping, and (16 Dec) roofing, flooring, groundworks and insulation. Electrical, plumbing and glazing are deliberately left out for now (regulated or safety-critical: sizing needs a proper design).
 - Positioning: "Get paid in full for every job": accurate pricing, client sign-off of quotes and extras, photo proof of work, stage invoices and automatic payment reminders.
 - Plans: Free is not restricted. Pro (£12.99/month, £119/year, 14-day trial) adds profit per job, chase list, price import, branded documents, backup with photos. See `docs/AUDIT.md`.
 - Free tools bring visitors in (stud wall planner, site tools); a paid app comes later.
