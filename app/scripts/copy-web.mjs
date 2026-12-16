@@ -27,7 +27,7 @@ writeFileSync(join(www, 'fonts.css'), fontsCss);
 const cfg = readFileSync(join(app, 'src', 'config.js'), 'utf8'), su = (cfg.match(/supabaseUrl:\s*'(https:\/\/[^']+)'/) || [])[1] || '';
 const origin = su ? new URL(su).origin : '';
 const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'${origin ? ' ' + origin : ''}; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'`;
-const secure = html => process.env.TT_NO_CSP ? html : html.replace(/<meta[^>]+Content-Security-Policy[^>]*>\s*/g, '').replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">`);
+const secure = html => process.env.TT_NO_CSP ? html.replace(/<meta[^>]+Content-Security-Policy[^>]*>\s*/g, '') : html.replace(/<meta[^>]+Content-Security-Policy[^>]*>\s*/g, '').replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">`);
 const fix = html => html
   .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, '')
   .replace(/<link[^>]+fonts\/archivo\.css[^>]*>\s*/g, '')
