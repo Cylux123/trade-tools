@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insights · Trade Tools</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+<script src="store.js"></script>
+</head>
+<body class="tt">
+<div class="shell">
+<header class="app"><a class="apphome" href="business.html">‹ Business</a><h1>Insights</h1><p>How your business is doing, from your own jobs.</p></header>
+<main>
+<div class="card" id="lock" hidden></div>
+<div id="wrap" hidden>
+<h2>Quotes</h2><div class="card" id="qs"></div>
+<h2>Getting paid</h2><div class="card" id="pd"></div>
+<h2>Best customers</h2><div id="tc"></div>
+<p class="muted" style="font-size:13px">Worked out from the quotes, invoices and payments on this phone. Figures are before VAT unless it says otherwise, and only count what you have entered.</p>
+</div>
+</main></div>
+<script src="app.js"></script>
+<script>
+const T = TT, $ = id => document.getElementById(id), esc = T.esc, p2 = n => Math.round((+n || 0) * 100) / 100, D = 864e5;
+if (!T.isPro()) { $('lock').hidden = false; $('lock').innerHTML = '<b>Insights</b> <span class="pill pro">Pro</span><p class="muted">How many quotes you win, how long customers take to pay, your average job and your best customers.</p><a class="btn" href="pro.html?from=insights.html">See what Pro adds</a>'; }
+else {
+  $('wrap').hidden = false; const d = T.data(), now = Date.now();
+  const acc = d.quotes.filter(q => q.status === 'Accepted'), dec = d.quotes.filter(q => q.status === 'Declined'), wait = d.quotes.filter(q => q.status === 'Sent');
+  const row = (a, b, cls) => `<div class="prow2"><span>${a}</span><b class="${cls || ''}">${b}</b></div>`, decided = acc.length + dec.length;
+  $('qs').innerHTML = decided || wait.length ? row('Accepted', acc.length) + row('Declined', dec.length) + row('Waiting for an answer', wait.length)
+    + (decided ? row('Won, of those decided', Math.round(acc.length / decided * 100) + '%', 't') : '') + (acc.length ? row('Average accepted quote', T.gbp(p2(acc.reduce((t, q) => t + (+q.subtotal || 0), 0) / acc.length))) : '')
+    : '<p class="muted" style="margin:0">No quotes sent yet.</p>';
+  const sent = d.invoices.filter(i => i.sent), year = sent.filter(i => i.sent >= now - 365 * D);
+  const paid = sent.filter(i => T.invBalance(i) <= 0.004 && (i.payments || []).length), days = paid.map(i => Math.max(0, Math.round(((i.payments.reduce((m, p) => Math.max(m, p.at), 0)) - i.sent) / D)));
+  const open = sent.filter(i => T.invBalance(i) > 0.004), late = open.filter(i => i.due < now), owed = p2(open.reduce((t, i) => t + T.invBalance(i), 0)), lateAmt = p2(late.reduce((t, i) => t + T.invBalance(i), 0));
+  $('pd').innerHTML = sent.length ? row('Invoiced in the last 12 months', T.gbp(p2(year.reduce((t, i) => t + (+i.subtotal || 0), 0)))) + row('Owed to you now', T.gbp(owed)) + row('Of that, late', T.gbp(lateAmt), lateAmt ? 'bad' : '')
+    + (days.length ? row(`Average days to be paid (${days.length} invoice${days.length === 1 ? '' : 's'})`, Math.round(days.reduce((t, n) => t + n, 0) / days.length), 't') : '') : '<p class="muted" style="margin:0">No invoices sent yet.</p>';
+  const by = {}; sent.forEach(i => { const j = T.job(i.jobId), c = (j && T.customer(j.customerId)) || null, n = (c && c.name) || (i.customer && i.customer.name) || 'Unnamed'; by[n] = p2((by[n] || 0) + (+i.subtotal || 0)); });
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('tc').innerHTML = top.length ? `<div class="card">${top.map(([n, v]) => row(esc(n), T.gbp(v))).join('')}</div>` : '<div class="empty"><p style="margin:0">Your best customers show here once you have sent invoices.</p></div>';
+}
+</script>
+</body>
+</html>

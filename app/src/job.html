@@ -272,10 +272,22 @@ $('del').addEventListener('click', () => {
 /* records and templates (Pro) */
 function drawRecords() {
   $('recCard').innerHTML = `<div class="card"><p class="muted" style="margin:0 0 10px">Everything about this job in one document: the quote, signed extras, dated photos and payments. Send it with the final invoice, or keep it in case of a dispute.</p>
+${job && job.completion ? `<p style="margin:0 0 10px"><b>Signed off</b> by ${esc(job.completion.by)} on ${T.day(job.completion.at)}. <button class="btn small" id="compRedo" type="button">Redo</button></p>` : '<button class="btn" id="comp" type="button" style="margin:0 0 10px;width:100%">Get the work signed off ' + (T.isPro() ? '' : '<span class="pill pro" style="margin-left:6px">Pro</span>') + '</button>'}
 <div class="row"><a class="btn small main" id="recFull" href="${T.isPro() && job ? 'proof.html?id=' + encodeURIComponent(job.id) : '#'}">Job record</a><a class="btn small" id="recPh" href="${T.isPro() && job ? 'proof.html?mode=photos&id=' + encodeURIComponent(job.id) : '#'}">Photo report</a>${T.isPro() ? '' : '<span class="pill pro">Pro</span>'}</div></div>`;
   $('tplRow').innerHTML = `<button class="btn" id="fromTpl" type="button" style="margin-top:8px">Start from a template${T.isPro() ? '' : ' <span class="pill pro" style="margin-left:6px">Pro</span>'}</button>`;
 }
 $('recCard').addEventListener('click', e => {
+  if (e.target.closest('#comp') || e.target.id === 'compRedo') {
+    if (!T.isPro()) { UI.proSheet('Completion sign-off', 'When the job is finished, the customer signs on your phone to say the work is complete. It goes in the job record, and is a good moment to send the final invoice.'); return; }
+    ensure(); const c = T.customer(job.customerId) || {};
+    const d = UI.sheet('<h3>Work complete: customer sign-off</h3><p class="muted" style="margin-top:-6px">The customer signs to say the work is finished to their satisfaction.</p><div id="sp"></div><div class="row" style="margin-top:8px"><button class="btn" id="spx" type="button">Cancel</button></div>');
+    d.querySelector('#spx').onclick = () => d.close();
+    UI.signPad(d.querySelector('#sp'), {name: c.name || '', approve: 'Work is complete', plain: true, onDone: r => {
+      job.completion = {by: r.name, at: Date.now(), sig: r.sig, via: r.via}; T.touch(job);
+      T.seal(T.compDoc(job)).then(h => { job.completion.seal = h; T.save(); d.close(); drawRecords(); UI.toast('Signed off'); });
+    }});
+    return;
+  }
   const a = e.target.closest('#recFull,#recPh'); if (!a || T.isPro()) return; e.preventDefault();
   UI.proSheet(a.id === 'recFull' ? 'Job record' : 'Photo report', 'One document with the quote, signed extras, dated photos and payments for a job. Useful with the final invoice or if there is ever a dispute.');
 });

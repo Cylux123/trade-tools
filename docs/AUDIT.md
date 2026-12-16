@@ -135,3 +135,10 @@ Added, all phone-only and Pro-gated (free tier unchanged): quote follow-ups (`q.
 - Mileage rates change; the next change announced is 25p to 35p over 10,000 miles from 6 Apr 2027 (MoneySavingExpert). Update `T.MILE` then.
 - Tapping a notification does not yet open the invoice (it just opens the app).
 - Tax summary is a list of what the user entered, not tax advice; payments are shown including VAT.
+
+## Pro batch 3 (16 Dec 2026)
+- Late payment claim (invoice screen, overdue invoices, business customers only): interest = debt x (base rate + 8%) x days / 365, simple; fixed fee GBP 40 under 1,000, 70 from 1,000 to 9,999.99, 100 from 10,000. Source: gov.uk "charging interest on late commercial payments" and Late Payment of Commercial Debts (Interest) Act 1998 s.5A. The Bank of England base rate (the one in force on 30 June or 31 December before the debt became overdue) is typed in by the owner of the phone and remembered, not hardcoded. A different contract rate may override. Not legal advice.
+- Completion sign-off: job screen, signature pad, stored in `job.completion` with a fingerprint; shown in the job record.
+- Insights: win rate, average accepted quote, invoiced in last 12 months, owed and late, average days to be paid, top five customers. Pro only.
+- Tests: scripts e2e_pro3 (25 checks) outside the repo.
+- Not verified: a real iPhone.

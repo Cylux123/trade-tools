@@ -116,6 +116,30 @@ $('pay').addEventListener('click', e => {
 });
 
 /* reminders */
+function claimSheet() {
+  if (!T.isPro()) { UI.proSheet('Late payment claim', 'For business customers, work out the statutory interest and fixed fee you are entitled to, with a message ready to send.'); return; }
+  const debt = T.invBalance(inv), days = T.daysLate(inv), c = inv.customer || {};
+  const d = UI.sheet(`<h3>Claim interest and a fixed fee</h3>
+<p class="muted" style="margin-top:-6px">Only for business customers. If this is for a home-owner, use the normal reminders: the law below does not cover them.</p>
+<label class="f" style="flex-direction:row;gap:10px;align-items:center"><input id="cb" type="checkbox" style="width:auto"> The customer is a business</label>
+<label class="f">Bank of England base rate (%)<input id="cr" type="number" inputmode="decimal" step="0.01" min="0" value="${pr.baseRate != null && pr.baseRate !== '' ? esc(pr.baseRate) : ''}" placeholder="e.g. the rate on the 30 June or 31 December before the due date"></label>
+<p class="muted" style="margin:-6px 0 10px;font-size:13px">Use the Bank of England rate in force on 30 June or 31 December before the invoice was due (bankofengland.co.uk). Statutory interest is that rate plus 8%. If you agreed a different rate in writing, that applies instead.</p>
+<div id="cn" class="card" hidden></div>
+<textarea id="ct" rows="9" style="width:100%" hidden></textarea>
+<div class="row" style="margin-top:8px"><button class="btn main grow" id="csh" type="button" hidden>${T.native ? 'Share' : 'Copy'}</button><button class="btn" id="cno" type="button">Close</button></div>`);
+  const g = id => d.querySelector('#' + id);
+  const calc = () => {
+    const ok = g('cb').checked && g('cr').value !== '' && +g('cr').value >= 0;
+    g('cn').hidden = g('ct').hidden = g('csh').hidden = !ok; if (!ok) return;
+    const k = T.lateClaim(debt, days, +g('cr').value), tot = Math.round((debt + k.interest + k.fixed) * 100) / 100, nm = (c.name || '').trim().split(/\s+/)[0] || 'there';
+    g('cn').innerHTML = `<div class="prow2"><span>Unpaid</span><b>${money(debt)}</b></div><div class="prow2"><span>Interest to date (${k.rate}% a year, ${days} days)</span><b>${money(k.interest)}</b></div><div class="prow2"><span>Fixed fee</span><b>${money(k.fixed)}</b></div><div class="prow2 t"><span>Total now</span><b>${money(tot)}</b></div><p class="muted" style="margin:6px 0 0;font-size:13px">Interest keeps building at about ${money(k.perDay)} a day.</p>`;
+    g('ct').value = `Hi ${nm}, invoice ${inv.number} for ${money(debt)} (${inv.title || 'the work'}) was due on ${T.day(inv.due)} and is now ${days} ${days === 1 ? 'day' : 'days'} overdue.\n\nAs this is an invoice between businesses, I am entitled under the Late Payment of Commercial Debts (Interest) Act 1998 to charge interest and a fixed sum for late payment. To date that is ${money(k.interest)} interest (${k.rate}% a year, which is ${money(k.perDay)} a day and continues until you pay) plus ${money(k.fixed)} fixed compensation, making ${money(tot)} in total.\n\nPlease pay today. If it has already been paid, or there is a problem with the invoice, let me know straight away.${pr.payInfo ? `\n\nPayment details:\n${pr.payInfo}\nReference: ${inv.number}` : ''}\n\nThanks,\n${pr.name || pr.business || ''}`.trim();
+  };
+  g('cb').onchange = calc; g('cr').oninput = () => { pr.baseRate = g('cr').value; T.save(); calc(); }; calc();
+  g('cno').onclick = () => d.close();
+  g('csh').onclick = async () => { await UI.sendText(inv.number + ' late payment', g('ct').value, 'Message copied'); logChase('final'); };
+}
+$('remind').addEventListener('click', e => { if (e.target.id === 'claim') claimSheet(); });
 function reminderText(tone) {
   const bal = money(T.invBalance(inv)), nm = (inv.customer.name || '').trim(), first = !nm ? 'there' : /^(mr|mrs|ms|miss|mx|dr|prof)\b/i.test(nm) ? nm : nm.split(/\s+/)[0], late = T.invStatus(inv) === 'Overdue';
   const who = pr.name || pr.business || '', pay = pr.payInfo ? `\n\nPayment details:\n${pr.payInfo}\nReference: ${inv.number}` : '';
@@ -126,7 +150,8 @@ function reminderText(tone) {
   if (tone === 'firm') return `Hi ${first}, invoice ${inv.number} for ${bal} (${inv.title}) is now ${days} ${plural} overdue (it was due on ${T.day(inv.due)}). Please arrange payment today. If there is a problem with it, call me so we can sort it out.${pay}\n\nThanks,\n${who}`;
   return `Hi ${first}, this is my final reminder about invoice ${inv.number} for ${bal} (${inv.title}), now ${days} ${plural} overdue. Please pay by ${by}, or call me today to agree a date you can pay by.${pay}\n\n${who}`;
 }
-function drawRemind(st) {
+function drawRemind(st) { drawRemind0(st); if (inv.sent && st === 'Overdue') $('remind').querySelector('.card').insertAdjacentHTML('beforeend', `<button class="btn" id="claim" type="button" style="margin-top:10px;width:100%">Claim interest and a fixed fee ${T.isPro() ? '' : '<span class="pill pro" style="margin-left:6px">Pro</span>'}</button>`); }
+function drawRemind0(st) {
   const show = inv.sent && st !== 'Paid';
   $('remind').innerHTML = show ? `<h2>${st === 'Overdue' ? 'Chase this payment' : 'Reminder'}</h2><div class="card"><p class="muted" style="margin-bottom:10px">${st === 'Overdue' ? `${T.daysLate(inv)} ${T.daysLate(inv) === 1 ? 'day' : 'days'} overdue. Pick a tone, check the message, then send it yourself.` : 'Not due yet. You can send a reminder before the due date.'}</p>
 ${T.chaseLast(inv) ? `<p class="muted" style="margin:0 0 10px">Last chased ${T.day(T.chaseLast(inv).at)} (${T.toneName(T.chaseLast(inv).tone).toLowerCase()}).</p>` : ''}<div class="row">${st === 'Overdue' ? '<button class="btn small" data-tone="friendly">Friendly</button><button class="btn small" data-tone="firm">Firm</button><button class="btn small" data-tone="final">Final reminder</button>' : '<button class="btn small" data-tone="friendly">Write a reminder</button>'}</div></div>` : '';

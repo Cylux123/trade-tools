@@ -35,7 +35,7 @@ for (const p of ['stud-wall-planner.html', 'site-tools.html']) {
 copyFileSync(join(site, 'privacy.html'), join(www, 'privacy.html'));
 const shell = html => html.replace('</head>', '<link rel="stylesheet" href="app.css">\n</head>');
 // App screens that are written for the app are copied as they are.
-for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'invoice', 'cutlist', 'calc', 'guide', 'welcome', 'extra', 'receipt', 'prices', 'setup', 'pro', 'proof', 'expenses']) {
+for (const f of ['index', 'tools', 'jobs', 'job', 'customers', 'business', 'profile', 'quote', 'invoice', 'cutlist', 'calc', 'guide', 'welcome', 'extra', 'receipt', 'prices', 'setup', 'pro', 'proof', 'expenses', 'insights']) {
   const src = f === 'index' ? 'home.html' : f + '.html';
   let html = readFileSync(join(app, 'src', src), 'utf8');
   if (f === 'index') html = shell(html);

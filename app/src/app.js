@@ -110,7 +110,7 @@
   const group = {
     'index.html': 'index.html', 'tools.html': 'tools.html', 'site-tools.html': 'tools.html', 'cutlist.html': 'tools.html', 'calc.html': 'tools.html',
     'stud-wall-planner.html': 'tools.html', 'jobs.html': 'jobs.html', 'job.html': 'jobs.html', 'business.html': 'business.html',
-    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html', 'proof.html': 'jobs.html', 'expenses.html': 'business.html'
+    'quote.html': 'business.html', 'invoice.html': 'business.html', 'receipt.html': 'business.html', 'prices.html': 'profile.html', 'extra.html': 'jobs.html', 'customers.html': 'business.html', 'profile.html': 'profile.html', 'pro.html': 'profile.html', 'proof.html': 'jobs.html', 'expenses.html': 'business.html', 'insights.html': 'business.html'
   };
   const here = jobId && ['stud-wall-planner.html', 'site-tools.html', 'cutlist.html', 'calc.html'].includes(page) ? 'jobs.html' : (group[page] || 'index.html');
   const nav = document.createElement('nav');
@@ -750,6 +750,7 @@
 <div class="muted" style="margin:0 0 4px">Sign with a finger</div><canvas class="sigpad" id="pad" aria-label="Signature area"></canvas>
 <div class="row" style="margin:10px 0"><button class="btn main grow" id="ok" type="button">${esc(o.approve || 'Approve')}</button><button class="btn" id="clr" type="button">Clear</button></div>
 <div class="row"><button class="btn small" id="msg" type="button">They agreed by text or email</button><button class="btn small danger" id="no" type="button">Declined</button></div>`;
+    if (o.plain) el.querySelectorAll('#msg,#no').forEach(b => b.remove());
     const q = id => el.querySelector('#' + id), cv = q('pad'), r = cv.getBoundingClientRect(), dpr = 2;
     cv.width = Math.max(300, Math.round(r.width)) * dpr; cv.height = 150 * dpr;
     const g = cv.getContext('2d'); g.scale(dpr, dpr); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
@@ -769,8 +770,8 @@
       const s = document.createElement('canvas'); s.width = 360; s.height = 144; s.getContext('2d').drawImage(cv, 0, 0, s.width, s.height);
       done('Approved', 'signature', s.toDataURL('image/png'));
     };
-    q('msg').onclick = () => { if (need() && confirm(`Record that ${name()} agreed to this by text or email?`)) done('Approved', 'message', ''); };
-    q('no').onclick = () => { if (confirm('Mark this as declined?')) done('Declined', 'declined', ''); };
+    if (q('msg')) q('msg').onclick = () => { if (need() && confirm(`Record that ${name()} agreed to this by text or email?`)) done('Approved', 'message', ''); };
+    if (q('no')) q('no').onclick = () => { if (confirm('Mark this as declined?')) done('Declined', 'declined', ''); };
   };
 
   /* The "Create invoice" pop-up, used on the job page and the quote page. */
@@ -916,6 +917,13 @@ ${q ? '<button class="btn" id="iplan" type="button" style="margin-top:8px;width:
   /* split a quote into a deposit and stage invoices in one go; the final invoice is raised at the end */
   T.STAGE_PLANS = [{n: '30% deposit, 40% stage, then the balance', p: [30, 40]}, {n: '50% deposit, then the balance', p: [50]}, {n: '25%, 25%, 25%, then the balance', p: [25, 25, 25]}, {n: '20%, 30%, 30%, then the balance', p: [20, 30, 30]}];
   T.planStages = (job, q, pcts) => pcts.map((pc, k) => T.makeInvoice(job, q, k === 0 ? 'deposit' : 'stage', {pct: pc, label: k === 0 ? '' : 'Stage ' + k}));
+  /* late payment between businesses: statutory interest (Bank of England base rate + 8%, simple, per year) and a fixed sum by debt size
+     (Late Payment of Commercial Debts (Interest) Act 1998). The base rate is the one on 30 June or 31 December before the due date: the user enters it. */
+  T.lateClaim = (debt, daysLate, baseRate) => {
+    const rate = (+baseRate || 0) + 8, d = Math.max(0, +daysLate || 0), perDay = debt * rate / 100 / 365;
+    return {rate: Math.round(rate * 100) / 100, perDay: p2(perDay), interest: p2(perDay * d), fixed: debt < 1000 ? 40 : debt < 10000 ? 70 : 100};
+  };
+  T.compDoc = j => ({number: 'completion', customer: {name: j.completion.by}, items: [], subtotal: 0, total: 0, signedBy: j.completion.by, decided: j.completion.at, sig: j.completion.sig});
   /* a locked feature: say what it is and offer the Pro page */
   UI.proSheet = (name, text) => {
     const d = UI.sheet(`<h3>${esc(name)}</h3><p>${esc(text || '')}</p><p class="muted">This is part of Trade Tools Pro. Everything you already use stays free.</p>
